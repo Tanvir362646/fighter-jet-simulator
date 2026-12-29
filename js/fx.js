@@ -1,0 +1,109 @@
+'use strict';
+// Smoke, fire, sparks, vapour trails and tracers. Drawn after the clouds, in HDR, so fire feeds the bloom.
+
+class Billboards {                       // one instanced draw for thousands of camera-facing puffs
+  constructor(max, glow) {
+    this.max = max; this.list = []; this.glow = glow;
+    const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const A = (n, s) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
+    this.p = A('iP', 4); this.s = A('iS', 2); this.c = A('iC', 4);
+    const m = new THREE.ShaderMaterial({ uniforms: { ...AIR, ...FXU, tNoise: { value: null } }, transparent: true, depthWrite: false,
+      vertexShader: `attribute vec4 iP,iC;attribute vec2 iS;varying vec2 q,tq;varying vec4 vC;varying vec3 vR;varying float vZ,vK;
+        void main(){vec4 m=viewMatrix*vec4(iP.xyz,1.);q=position.xy*2.;float s=sin(iS.y),c=cos(iS.y);tq=mat2(c,s,-s,c)*position.xy;m.xy+=position.xy*iS.x;vC=iC;vK=iP.w;vR=iP.xyz-cameraPosition;vZ=-m.z;gl_Position=projectionMatrix*m;}`,
+      fragmentShader: GLSL_AIR + `uniform sampler2D tDepth,tNoise;uniform vec2 uRes,uNF;varying vec2 q,tq;varying vec4 vC;varying vec3 vR;varying float vZ,vK;
+        void main(){float r=length(q);if(r>1.)discard;float z=texture2D(tDepth,gl_FragCoord.xy/uRes).r;z=uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x));
+        float soft=clamp((z-vZ)/3.,0.,1.);` + (glow ? `
+        float g=vK>1.5?smoothstep(.16,.0,abs(r-.82))*.6:vK>.5?pow(1.-r,3.)*1.4:pow(1.-r,2.)*(.35+1.3*texture2D(tNoise,tq*.32+vC.a).b);
+        gl_FragColor=vec4(vC.rgb*g*soft*airT(length(vR)),1.);}` : `
+        float n=texture2D(tNoise,tq*.30+vK).b*.65+texture2D(tNoise,tq*.75+vK*2.).b*.35;float a=smoothstep(.0,.55,(1.-r)*1.25+(n-.5)*1.5-.22)*vC.a*soft*smoothstep(1.,9.,vZ);
+        float up=dot(normalize(vec3(q,.8)),normalize((viewMatrix*vec4(uSunDir,0.)).xyz))*.5+.5;
+        vec3 c=vC.rgb*(uSunL*(.05+.26*up*up)*(.7+.6*n)+uAmb*.26);gl_FragColor=vec4(aerial(c,vR),a);}`) });
+    if (glow) { m.blending = THREE.CustomBlending; m.blendSrc = m.blendDst = THREE.OneFactor; }
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = glow ? 3 : 2;
+  }
+  // p: position, v: velocity, l: life, s: [start,end] size, c0/c1: colours, a: opacity or glow kind
+  add(p, v, l, s0, s1, c0, c1, a, drag = 1, grav = 0, kind = 0) {
+    if (this.list.length >= this.max) this.list.shift();
+    this.list.push({ x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, l, t: 0, s0, s1, c0, c1, a, drag, grav, k: kind, r: Math.random() * TAU, w: rand(-.6, .6), n: Math.random() });
+  }
+  update(dt, cam) {
+    const L = this.list; let n = 0;
+    for (let i = 0; i < L.length; i++) { const o = L[i]; o.t += dt; if (o.t >= o.l) continue; const k = Math.exp(-o.drag * dt); o.vx *= k; o.vy = o.vy * k - o.grav * dt; o.vz *= k; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.r += o.w * dt; L[n++] = o; }
+    L.length = n;
+    if (!this.glow) { const c = cam.position; for (const o of L) o.d = (o.x - c.x) ** 2 + (o.y - c.y) ** 2 + (o.z - c.z) ** 2; L.sort((a, b) => b.d - a.d); }
+    const P = this.p.array, S = this.s.array, C = this.c.array;
+    for (let i = 0; i < n; i++) {
+      const o = L[i], f = o.t / o.l, e = 1 - (1 - f) * (1 - f), a = this.glow ? 1 - f : Math.min(1, f * 9) * (1 - f) ** 1.3;
+      P[i * 4] = o.x; P[i * 4 + 1] = o.y; P[i * 4 + 2] = o.z; P[i * 4 + 3] = this.glow ? o.k : o.n; S[i * 2] = lerp(o.s0, o.s1, e); S[i * 2 + 1] = o.r;
+      const g = this.glow ? a * o.a : 1; C[i * 4] = lerp(o.c0[0], o.c1[0], f) * g; C[i * 4 + 1] = lerp(o.c0[1], o.c1[1], f) * g; C[i * 4 + 2] = lerp(o.c0[2], o.c1[2], f) * g; C[i * 4 + 3] = this.glow ? o.n : a * o.a;
+    }
+    this.p.needsUpdate = this.s.needsUpdate = this.c.needsUpdate = true; this.geo.instanceCount = n;
+  }
+}
+
+const TRAIL_MAT = aired(new THREE.MeshBasicMaterial({ map: (() => { const n = 32, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const x = (i + .5) / n * 2 - 1; d.set([255, 255, 255, 255 * (1 - x * x) ** 1.5], i * 4); } const t = new THREE.DataTexture(d, n, 1); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+class Trail {                            // a ribbon that always faces the camera
+  constructor(fx) {
+    this.n = 72; const g = this.geo = new THREE.BufferGeometry(), idx = [];
+    this.pa = new THREE.BufferAttribute(new Float32Array((this.n + 1) * 6), 3); this.ca = new THREE.BufferAttribute(new Float32Array((this.n + 1) * 8), 4);
+    this.pa.setUsage(THREE.DynamicDrawUsage); this.ca.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.pa); g.setAttribute('color', this.ca); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((this.n + 1) * 4).map((_, i) => i % 4 === 2 ? 1 : i % 2 ? .5 : 0), 2));
+    for (let i = 0; i < this.n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, TRAIL_MAT); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; fx.add(this.mesh); this.pts = [];
+  }
+  set(o) { Object.assign(this, { w0: 1, w1: 4, life: 2, a: .6, step: 10, lit: 1, col: [1, 1, 1] }, o); this.pts.length = 0; this.head = null; this.live = true; this.done = false; this.mesh.visible = true; return this; }
+  add(p, s = 1) { const l = this.pts[this.pts.length - 1]; this.head = { x: p.x, y: p.y, z: p.z, t: 0, s }; if (!l || (l.x - p.x) ** 2 + (l.y - p.y) ** 2 + (l.z - p.z) ** 2 > this.step ** 2) { this.pts.push({ ...this.head }); if (this.pts.length >= this.n) this.pts.shift(); } }
+  cut() { this.pts.length = 0; this.head = null; }
+  update(dt, cam, sun, amb) {
+    for (const q of this.pts) q.t += dt; while (this.pts.length && this.pts[0].t > this.life) this.pts.shift();
+    const L = this.head && this.live ? [...this.pts, this.head] : this.pts, m = Math.min(L.length, this.n); if (m < 2) { this.mesh.visible = false; if (!this.live) this.done = true; return; }
+    this.mesh.visible = true; const P = this.pa.array, C = this.ca.array, c = cam.position, k = this.lit ? 1 : 0;
+    const col = [0, 1, 2].map(i => this.col[i] * (k ? sun[i] * .17 + amb[i] * .28 : 1));
+    for (let i = 0; i < m; i++) {
+      const q = L[i], a = L[Math.max(0, i - 1)], b = L[Math.min(m - 1, i + 1)], tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, vx = c.x - q.x, vy = c.y - q.y, vz = c.z - q.z;
+      let sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx; const l = Math.sqrt(sx * sx + sy * sy + sz * sz) || 1, f = q.t / this.life, dist = Math.sqrt(vx * vx + vy * vy + vz * vz), w = Math.min(lerp(this.w0, this.w1, f) * 1.5, dist * .05) * .5 / l; sx *= w; sy *= w; sz *= w;
+      P.set([q.x + sx, q.y + sy, q.z + sz, q.x - sx, q.y - sy, q.z - sz], i * 6); const al = this.a * q.s * (1 - f) * (1 - f) * Math.min(1, i / 3) * smooth(this.near ?? 14, (this.near ?? 14) * 5, dist) * 1.25; C.set([...col, al, ...col, al], i * 8);
+    }
+    this.pa.needsUpdate = this.ca.needsUpdate = true; this.geo.setDrawRange(0, (m - 1) * 6);
+  }
+}
+
+const FX = {
+  trails: [], free: [], streamers: [], shake: 0,
+  init(scene) {
+    this.scene = scene; this.smoke = new Billboards(1500, false); this.glow = new Billboards(1100, true);
+    for (const b of [this.smoke, this.glow]) { b.mesh.material.uniforms.tNoise.value = World.noise; scene.add(b.mesh); }
+    const N = 420; this.tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), N); this.tracers.frustumCulled = false; this.tracers.renderOrder = 4; this.tracers.setColorAt(0, raw(1, 1, 1)); scene.add(this.tracers);
+    // streaks of air that show speed
+    const S = this.nWind = 70; this.wind = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ fog: false, transparent: true, opacity: .2, depthWrite: false, color: 0xffffff })); this.wind.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S * 6), 3)); this.wind.frustumCulled = false; scene.add(this.wind);
+    this.windP = Array.from({ length: S }, () => new V3(rand(-90, 90), rand(-60, 60), rand(-90, 90)));
+  },
+  trail(o) { const t = this.free.pop() || new Trail(this.scene); this.trails.push(t.set(o)); return t; },
+  puff(p, v, o = {}) { const d = o.dark ?? .75, c = o.col || [d, d, d]; this.smoke.add(p, v, o.life ?? 1.6, o.s0 ?? 3, o.s1 ?? 14, c, c.map(q => q * .8), o.a ?? .5, o.drag ?? 1.4, o.grav ?? -2); },
+  fire(p, v, life, s0, s1, k = 1) { this.glow.add(p, v, life, s0, s1, [15 * k, 7.5 * k, 2.4 * k], [5 * k, .8 * k, .08 * k], 1, 1.6, -4); },
+  spark(p, v, life = .5, s = 1.4, k = 1) { this.glow.add(p, v, life, s, s * .3, [30 * k, 16 * k, 6 * k], [14 * k, 3 * k, .4 * k], 1, .9, 30, 1); },
+  explode(p, size = 1, vel) {
+    const v = vel || new V3(), r = n => new V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(n), at = n => p.clone().add(r(rand(n)));
+    this.glow.add(p, v, .16, 60 * size, 95 * size, [55, 38, 22], [30, 12, 4], 1, 1, 0, 1); this.glow.add(p, v, .55, 12 * size, 130 * size, [4, 3, 2.2], [.4, .2, .1], 1, 1, 0, 2);
+    for (let i = 0; i < 13; i++) this.fire(at(5 * size), r(rand(16, 40) * size).addScaledVector(v, .5), rand(.4, .95), 13 * size, rand(30, 46) * size);
+    for (let i = 0; i < 15; i++) this.smoke.add(at(8 * size), r(rand(10, 30) * size).addScaledVector(v, .35), rand(1.6, 3.4), 12 * size, rand(38, 62) * size, [.16, .14, .13], [.30, .29, .28], rand(.55, .85), 1.3, -5);
+    for (let i = 0; i < 26; i++) this.spark(p, r(rand(70, 210) * Math.sqrt(size)).addScaledVector(v, .6), rand(.4, 1.1), rand(1.4, 3) * size);
+    for (let i = 0; i < 4; i++) this.streamers.push({ p: p.clone(), v: r(rand(50, 110)).addScaledVector(v, .7), l: rand(1, 1.9), t: this.trail({ w0: 1.4 * size, w1: 8 * size, life: 1.3, a: .7, step: 5, col: [.28, .26, .25] }) });
+  },
+  splash(p, size = 1) {
+    for (let i = 0; i < 16; i++) this.smoke.add(p.clone().add(new V3(rand(-6, 6) * size, 0, rand(-6, 6) * size)), new V3(rand(-14, 14), rand(24, 62), rand(-14, 14)).multiplyScalar(Math.sqrt(size)), rand(.8, 1.7), 5 * size, 22 * size, [1.25, 1.3, 1.3], [1.2, 1.25, 1.25], .6, .7, 46);
+  },
+  hit(p, v) { for (let i = 0; i < 5; i++) this.spark(p, new V3(rand(-60, 60), rand(-60, 60), rand(-60, 60)).addScaledVector(v, .8), rand(.15, .4), 1.6); this.fire(p, v, .16, 5, 9, 1.2); },
+  update(dt, cam, vel, bullets) {
+    for (let i = this.streamers.length - 1; i >= 0; i--) { const s = this.streamers[i]; s.l -= dt; s.v.y -= 45 * dt; s.v.multiplyScalar(Math.exp(-.5 * dt)); s.p.addScaledVector(s.v, dt); s.t.add(s.p, 1); if (Math.random() < dt * 40) this.fire(s.p, s.v, .22, 3, 1.4, .7); if (s.l <= 0) { s.t.live = false; this.streamers.splice(i, 1); } }
+    this.smoke.update(dt, cam); this.glow.update(dt, cam);
+    const s = AIR.uSunL.value, a = AIR.uAmb.value, sun = [s.r, s.g, s.b], amb = [a.r, a.g, a.b];
+    for (let i = this.trails.length - 1; i >= 0; i--) { const t = this.trails[i]; t.update(dt, cam, sun, amb); if (t.done) { this.trails.splice(i, 1); this.free.push(t); } }
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), f = new V3(0, 0, 1), d = new V3(), sc = new V3(), n = Math.min(bullets.length, 420), c1 = raw(26, 17, 7), c2 = raw(28, 5, 2.4);
+    for (let i = 0; i < n; i++) { const b = bullets[i], far = clamp(b.p.distanceTo(cam.position) / 500, .35, 3.2); d.copy(b.v).normalize(); q.setFromUnitVectors(f, d); sc.set(.32 * far, .32 * far, b.mine ? 22 : 17); this.tracers.setMatrixAt(i, M.compose(b.p, q, sc)); this.tracers.setColorAt(i, b.mine ? c1 : c2); }
+    this.tracers.count = n; this.tracers.instanceMatrix.needsUpdate = true; if (this.tracers.instanceColor) this.tracers.instanceColor.needsUpdate = true;
+    const W3 = this.wind.geometry.attributes.position, sp = vel.length(), k = clamp((sp - 150) / 200, 0, 1), c = cam.position; this.wind.material.opacity = .05 + .22 * k; this.wind.material.color.setRGB(a.r * .5 + s.r * .1, a.g * .5 + s.g * .1, a.b * .5 + s.b * .1, THREE.LinearSRGBColorSpace);
+    this.windP.forEach((p, i) => { p.addScaledVector(vel, -dt); for (const [ax, r] of [['x', 90], ['y', 60], ['z', 90]]) { if (p[ax] > r) p[ax] -= r * 2; else if (p[ax] < -r) p[ax] += r * 2; } W3.setXYZ(i * 2, c.x + p.x, c.y + p.y, c.z + p.z); W3.setXYZ(i * 2 + 1, c.x + p.x + vel.x * .022, c.y + p.y + vel.y * .022, c.z + p.z + vel.z * .022); }); W3.needsUpdate = true;
+  },
+  shift(x, z) { for (const b of [this.smoke, this.glow]) for (const o of b.list) { o.x += x; o.z += z; } for (const t of this.trails) { for (const p of t.pts) { p.x += x; p.z += z; } if (t.head) { t.head.x += x; t.head.z += z; } } for (const s of this.streamers) { s.p.x += x; s.p.z += z; } },
+  clear() { this.smoke.list.length = this.glow.list.length = 0; for (const s of this.streamers) s.t.live = false; this.streamers.length = 0; for (const t of this.trails) { t.cut(); if (!t.keep) t.live = false; } }
+};

@@ -1,0 +1,73 @@
+'use strict';
+// Symbols painted over the world (sight, target boxes, warnings), the radar, and the instrument panels.
+const $ = id => document.getElementById(id);
+const HUD = {
+  hits: 0, toastT: 0, radioT: 0, last: {},
+  init() { this.c = $('sym'); this.g = this.c.getContext('2d'); this.rc = $('radar'); this.rg = this.rc.getContext('2d'); this.v = new V3(); this.v4 = new THREE.Vector4(); },
+  resize(w, h) { const d = Math.min(devicePixelRatio || 1, 2); this.w = w; this.h = h; this.d = d; this.c.width = w * d; this.c.height = h * d; const r = this.rc.clientWidth || 172; this.rs = r; this.rc.width = this.rc.height = r * d; },
+  text(id, t) { if (this.last[id] !== t) { this.last[id] = t; $(id).textContent = t; } },
+  scale(id, v) { v = Math.round(clamp(v, 0, 1) * 200) / 200; if (this.last[id] !== v) { this.last[id] = v; $(id).style.transform = `scaleX(${v})`; } },
+  radio(who, line, t = 4.5) { const r = $('radio'); r.textContent = ''; const b = document.createElement('b'); b.textContent = who + ': '; r.append(b, line); r.classList.add('on'); this.radioT = t; Snd.radio(); },
+  toast(t, s = 1.6) { $('toast').textContent = t; $('toast').classList.add('on'); this.toastT = s; },
+  project(p, cam) { const v = this.v4.set(p.x, p.y, p.z, 1).applyMatrix4(cam.matrixWorldInverse); const behind = v.z > -1; v.applyMatrix4(cam.projectionMatrix); const w = Math.abs(v.w) || 1; return { x: (v.x / w * .5 + .5) * this.w, y: (-v.y / w * .5 + .5) * this.h, behind }; },
+
+  draw(dt, G, P, cam) {
+    const g = this.g, { w, h, d } = this; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+    this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('on'); this.radioT -= dt; if (this.radioT <= 0) $('radio').classList.remove('on');
+    if (G.screen !== 'play' || !P.alive) return;
+    const cream = '#fff8ea', red = '#ff5a3c', sand = '#ffd694', cx = w / 2, cy = h / 2;
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = 'rgba(4,22,28,.85)'; g.shadowBlur = 3 * d; g.font = '600 14px "Saira Semi Condensed",Arial'; g.textBaseline = 'middle';
+    const line = (c, lw, f) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); f(); g.stroke(); };
+    // gun sight and readings beside it
+    const s = this.project(this.v.copy(P.pos).addScaledVector(P.fwd, 900), cam), k = Math.min(w, h) < 560 ? .72 : 1;
+    line(cream, 2, () => { g.arc(s.x, s.y, 19 * k, 0, TAU); for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { g.moveTo(s.x + a * 19 * k, s.y + b * 19 * k); g.lineTo(s.x + a * 30 * k, s.y + b * 30 * k); } }); g.fillStyle = cream; g.beginPath(); g.arc(s.x, s.y, 2, 0, TAU); g.fill();
+    if (this.hits > 0) { this.hits -= dt; line(red, 2.5, () => { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(s.x + a * 8, s.y + b * 8); g.lineTo(s.x + a * 15, s.y + b * 15); } }); }
+    const ty = w < 620 ? (Input.touch ? 214 : 104) : 32; g.fillStyle = cream; g.font = '700 24px "Saira Semi Condensed",Arial'; g.textAlign = 'right'; g.fillText(Math.round(P.speed * 1.944), cx - 22, ty); g.textAlign = 'left'; g.fillText((Math.round(P.pos.y * 3.28 / 10) * 10).toLocaleString(), cx + 22, ty); g.font = '600 14px "Saira Semi Condensed",Arial'; g.textAlign = 'right'; g.fillText('knots', cx - 22, ty + 21); g.textAlign = 'left'; g.fillText('feet', cx + 22, ty + 21);
+    if (Input.src === 'mouse') { const m = Math.min(w, h) * .44; line('rgba(255,248,234,.8)', 1.6, () => { const x = cx + Input.mx * m, y = cy + Input.my * m; g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); }); }
+    // targets
+    for (const e of G.enemies) {
+      if (e.dead) continue; const p = this.project(e.pos, cam), dist = e.pos.distanceTo(P.pos), sel = e === P.target, on = !p.behind && p.x > 8 && p.x < w - 8 && p.y > 8 && p.y < h - 8, col = e.goal ? red : cream;
+      if (on) {
+        const r = clamp(e.T.len * h / dist * .85, 13, 90), q = r * .4;
+        g.globalAlpha = sel ? 1 : .75; line(col, sel ? 2.4 : 1.6, () => { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(p.x + a * r, p.y + b * (r - q)); g.lineTo(p.x + a * r, p.y + b * r); g.lineTo(p.x + a * (r - q), p.y + b * r); } }); g.globalAlpha = 1;
+        if (sel) {
+          g.fillStyle = cream; g.textAlign = 'center'; g.font = '600 14px "Saira Semi Condensed",Arial'; g.fillText(`${e.T.name}  ${(dist / 1000).toFixed(1)} km`, p.x, p.y + r + 14);
+          if (e.T.hp > 60) { g.fillStyle = 'rgba(4,22,28,.6)'; g.fillRect(p.x - 30, p.y - r - 12, 60, 5); g.fillStyle = red; g.fillRect(p.x - 30, p.y - r - 12, 60 * clamp(e.hp / e.T.hp, 0, 1), 5); }
+          if (P.lock > 0) line(P.lock >= 1 ? red : sand, 3, () => g.arc(p.x, p.y, r + 8 + (1 - P.lock) * 26, -Math.PI / 2, -Math.PI / 2 + TAU * P.lock));
+          if (P.lock >= 1) { g.fillStyle = red; g.font = '700 15px "Saira Semi Condensed",Arial'; g.fillText('Locked', p.x, p.y - r - 22); }
+          if (dist < 1700) { const t = dist / 1500, l = this.project(this.v.copy(e.pos).addScaledVector(e.vel, t).addScaledVector(P.vel, -t), cam); if (!l.behind) { line(sand, 2, () => { g.arc(l.x, l.y, 8, 0, TAU); }); g.globalAlpha = .5; line(sand, 1, () => { g.moveTo(p.x, p.y); g.lineTo(l.x, l.y); }); g.globalAlpha = 1; } }
+        }
+      } else if (sel || e.goal) {                    // arrow at the edge for anything out of view
+        let ax = p.x - cx, ay = p.y - cy; if (p.behind) { ax = -ax; ay = Math.abs(ay) + h * .3; } const l = Math.hypot(ax, ay) || 1, R = Math.min(w, h) * .36; ax /= l; ay /= l; const x = cx + ax * R * 1.12, y = cy + ay * R, z = sel ? 13 : 8;
+        g.fillStyle = col; g.globalAlpha = sel ? 1 : .6; g.beginPath(); g.moveTo(x + ax * z, y + ay * z); g.lineTo(x - ax * z * .6 - ay * z * .7, y - ay * z * .6 + ax * z * .7); g.lineTo(x - ax * z * .6 + ay * z * .7, y - ay * z * .6 - ax * z * .7); g.fill(); g.globalAlpha = 1;
+        if (sel) { g.fillStyle = cream; g.textAlign = 'center'; g.font = '600 13px "Saira Semi Condensed",Arial'; g.fillText((dist / 1000).toFixed(1) + ' km', x - ax * 27, y - ay * 23); }
+      }
+    }
+    // incoming missiles
+    let close = 1e9; for (const m of G.missiles) if (!m.mine && m.target === P) { const dist = m.p.distanceTo(P.pos); close = Math.min(close, dist); const p = this.project(m.p, cam); let ax = p.x - cx, ay = p.y - cy; if (p.behind) { ax = -ax; ay = Math.abs(ay) + 40; } const a = Math.atan2(ay, ax), R = Math.min(w, h) * .23; line(red, 5, () => g.arc(cx, cy, R, a - .16, a + .16)); }
+    const warn = P.pull > 1 ? (P.rock ? 'Mountain! Pull up' : 'Pull up') : close < 1e8 ? (w < 620 ? 'Missile! Flares' : 'Missile! Break or drop flares') : P.pull ? 'Pull up' : P.hp < 25 ? 'Armour critical' : ''; if (warn) {                                     // a caution light: solid red plate, blinking
+      const y = w < 620 ? cy + Math.min(w, h) * .34 : h <= 560 ? cy + h * .27 : ty + 56; g.textAlign = 'center'; g.font = '700 19px "Saira Semi Condensed",Arial'; const tw = g.measureText(warn).width + 30; g.shadowBlur = 0; g.globalAlpha = (G.t * 4 | 0) % 3 ? 1 : .45; g.fillStyle = '#bf2d16'; g.fillRect(cx - tw / 2, y - 16, tw, 32); g.fillStyle = cream; g.fillText(warn, cx, y + 1); g.globalAlpha = 1; }
+    P.threat = close; this.radar(G, P);
+  },
+
+  radar(G, P) {
+    const g = this.rg, r = this.rs / 2, d = this.d, R = 4200, a = Math.atan2(P.fwd.x, -P.fwd.z), ca = Math.cos(-a), sa = Math.sin(-a); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r * 2, r * 2);
+    g.save(); g.beginPath(); g.arc(r, r, r - 1, 0, TAU); g.fillStyle = 'rgba(9,40,49,.80)'; g.fill(); g.clip();
+    const at = p => { const x = wrapd(p.x - P.pos.x) / R * r, z = wrapd(p.z - P.pos.z) / R * r; return [r + x * ca - z * sa, r + x * sa + z * ca, Math.hypot(x, z)]; };
+    for (const i of World.islands) { const [x, y, l] = at(i); const s = i.t.size / R * r; if (l > r + s) continue; g.save(); g.translate(x, y); g.rotate(-a); g.drawImage(this.chart(i.t), -s / 2, -s / 2, s, s); g.restore(); }
+    g.strokeStyle = 'rgba(248,241,226,.22)'; g.lineWidth = 1; for (const k of [.36, .72]) { g.beginPath(); g.arc(r, r, r * k, 0, TAU); g.stroke(); } g.beginPath(); g.moveTo(r, r); g.lineTo(r - r * .7, 0); g.moveTo(r, r); g.lineTo(r + r * .7, 0); g.stroke();
+    const dot = (p, c, z, sq) => { let [x, y, l] = at(p); if (l > r - 6) { const k = (r - 6) / l; x = r + (x - r) * k; y = r + (y - r) * k; } g.fillStyle = c; g.beginPath(); if (sq) g.rect(x - z, y - z, z * 2, z * 2); else g.arc(x, y, z, 0, TAU); g.fill(); };
+    if (G.carrier) dot(G.carrier.pos, '#a8dfe6', 4, true);
+    for (const e of G.enemies) if (!e.dead) { if (e === P.target) dot(e.pos, '#f8f1e2', 6, e.T.big); dot(e.pos, e.goal ? '#ff5a3c' : '#f1c98a', 3.8, e.T.big); }
+    for (const m of G.missiles) if (!m.mine && (G.t * 8 | 0) % 2) dot(m.p, '#fff', 2.4);
+    g.fillStyle = '#f8f1e2'; g.beginPath(); g.moveTo(r, r - 7); g.lineTo(r + 5, r + 6); g.lineTo(r, r + 3); g.lineTo(r - 5, r + 6); g.fill(); g.restore();
+  },
+  chart(t) { if (!t.chart) { const n = 48, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = t.at((i / n - .5) * t.size, (j / n - .5) * t.size), k = (j * n + i) * 4; im.data[k] = 150; im.data[k + 1] = 178; im.data[k + 2] = 150; im.data[k + 3] = h > 0 ? 90 + clamp(h / 400, 0, 1) * 130 : 0; } g.putImageData(im, 0, 0); t.chart = c; } return t.chart; },
+
+  panels(G, P) {
+    this.text('score', G.score.toLocaleString()); this.text('chain', G.chain > 1 ? `Chain ×${G.mult().toFixed(2).replace(/0$/, '')}` : ''); this.text('objN', G.objective());
+    this.scale('hp', P.hp / 100); $('hp').classList.toggle('low', P.hp < 35); this.scale('heat', P.heat); $('heat').classList.toggle('hot', P.jam); this.scale('ab', P.ab);
+    [...$('msl').children].forEach((e, i) => { const f = Math.round(clamp(1 - P.rack[i] / RELOAD, 0, 1) * 20) * 5 + '%'; if (e.f !== f) { e.f = f; e.style.setProperty('--f', f); e.style.opacity = f === '100%' ? 1 : .6; } }); [...$('flr').children].forEach((e, i) => e.classList.toggle('on', i < Math.floor(P.flares)));
+    const b = $('goalBar'); b.hidden = !G.carrier; if (G.carrier) $('goalBar').firstElementChild.style.transform = `scaleX(${clamp(G.closest, 0, 1).toFixed(3)})`;
+  }
+};

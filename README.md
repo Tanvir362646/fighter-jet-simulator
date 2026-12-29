@@ -1,0 +1,31 @@
+# Fighter jet simulator
+
+A 3D fighter jet game that runs in the browser. Created by Tanvir Rahman.
+
+**Play it: https://tanvir362646.github.io/fighter-jet-simulator/**
+
+Fly five sorties and an endless patrol over limestone sea stacks. Dogfight raiders, sink ships, stop bombers and face an ace pilot.
+
+## Controls
+
+| Control | Action |
+|---|---|
+| Mouse, arrows or WASD | Steer |
+| Left click or Space | Guns |
+| Right click or E | Missile, once locked |
+| Shift | Afterburner |
+| Q | Air brake |
+| F | Flares |
+| R | Next target |
+| V | Nose view |
+| P or Esc | Pause and options |
+
+Touch controls appear on phones and tablets. Gamepads are supported.
+
+## Graphics
+
+Eroded terrain, PBR materials, a wave shader, atmospheric scattering, volumetric clouds, motion blur and HDR lighting, built with [three.js](https://threejs.org). It needs a browser with WebGL 2. If it runs slowly, lower the picture quality in the options.
+
+## Run it on your computer
+
+With [Node.js](https://nodejs.org) installed, run `node serve.js` and open http://localhost:5201. There is nothing to build.
