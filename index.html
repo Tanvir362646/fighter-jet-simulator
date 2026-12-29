@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Fighter jet simulator</title>
-<meta name="claude:search" content="A 3D fighter jet simulator game played in the browser. Fly five sorties and an endless patrol over limestone sea stacks: dogfight raiders, sink ships, stop bombers and beat an ace. Guns, lock-on missiles, flares and afterburner. Collect coins and diamonds to buy new jets, upgrades and paint, with keyboard, mouse, touch or gamepad. Realistic look with volumetric clouds, eroded islands, rolling sea, motion blur and HDR light. Also called an air combat, dogfight, flight or plane shooter game, in the style of arcade jet games.">
+<meta name="claude:search" content="A 3D fighter jet simulator game played in the browser. Two modes: Free mode has free flight, five sorties and an endless patrol over limestone sea stacks; Online battle is multiplayer for up to six pilots, by quick match or room code. Guns, lock-on missiles, flares and afterburner. Collect coins and diamonds to buy new jets, upgrades and paint, with keyboard, mouse, touch or gamepad. Realistic look with volumetric clouds, eroded islands, rolling sea, motion blur and HDR light. Also called an air combat, dogfight, flight or plane shooter game, in the style of arcade jet games.">
 <meta name="author" content="Tanvir Rahman">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script>/^landscape/.test(screen.orientation&&screen.orientation.type||'')&&document.documentElement.classList.add('flat')</script>
 </head>
 <body data-screen="load">
@@ -33,13 +33,13 @@
     <div id="pad">
       <div id="stick"><div id="knob"><i></i></div></div>
       <div id="lever" role="slider" aria-label="Speed" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><u></u><i></i><span>Speed</span></div>
-      <button data-tb="view" id="t-view" aria-label="Change view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2.5 12 2.5 12S6 19 12 19s9.500-7 9.500-7S18 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg></button>
+      <button data-tb="view" id="t-view" aria-label="Change view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2.5 12 2.5 12S6 19 12 19s9.5-7 9.5-7S18 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg></button>
       <div id="fire">
-        <button data-tb="gun" id="t-gun" class="tb g"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM12 9.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z"/></svg>Fire</button>
-        <button data-tb="missile" id="t-msl" class="tb m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c2 2 3 4.500 3 7v7l4 4v3l-5-2h-4l-5 2v-3l4-4V8c0-2.500 1-5 3-7z"/></svg>Missile<b>8</b></button>
+        <button data-tb="gun" id="t-gun" class="tb g"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>Fire</button>
+        <button data-tb="missile" id="t-msl" class="tb m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c2 2 3 4.5 3 7v7l4 4v3l-5-2h-4l-5 2v-3l4-4V8c0-2.5 1-5 3-7z"/></svg>Missile<b>8</b></button>
         <button data-tb="boost" id="t-boost" class="tb b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 11h5l-5 9 8-6 8 6-5-9h5z"/></svg>Boost</button>
         <button data-tb="brake" id="t-brake" class="tb k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM12 21l-8-9h16z"/></svg>Brake</button>
-        <button data-tb="flare" id="t-flare" class="tb f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.800 6.200L20 6l-3.800 5L22 14l-6.500.500L16 21l-4-5-4 5 .500-6.500L2 14l5.800-3L4 6l6.200 2.200z"/></svg>Flares<b>3</b></button>
+        <button data-tb="flare" id="t-flare" class="tb f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 6.2L20 6l-3.8 5L22 14l-6.5.500L16 21l-4-5-4 5 .500-6.5L2 14l5.8-3L4 6l6.2 2.2z"/></svg>Flares<b>3</b></button>
         <button data-tb="next" id="t-next" class="tb n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v2H5v4H3zM15 3h6v6h-2V5h-4zM3 15h2v4h4v2H3zM19 15h2v6h-6v-2h4z"/></svg>Target</button>
       </div>
     </div>
@@ -47,13 +47,38 @@
 
   <main id="menu" class="sheet">
     <header><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p>Raiders are crossing the strait. Take the jet out over the sea stacks and send them home.</p><button id="purse"></button></header>
-    <div id="list" role="radiogroup" aria-label="Choose a sortie"></div>
-    <div id="brief"></div>
-    <footer><button id="fly" class="go">Fly this sortie</button><button id="optB" class="ghost">Controls and options</button></footer>
+    <div id="modes">
+      <button id="m-free"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l1.8 7.5L22 14v2l-8-2-.600 5 2.6 2v1.5L12 21.5 8 22.5V21l2.6-2-.600-5-8 2v-2l8.2-5.5z"/></svg><span><b>Free mode</b>Fly alone: free flight, five sorties and an endless patrol</span></button>
+      <button id="m-online"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 1l1.2 5L14 9.6V11L8.8 9.7l-.400 3.3 1.7 1.3v1L7.5 14.7l-2.6.600v-1L6.6 13l-.400-3.3L1 11V9.6L6.3 6z"/><path d="M16.5 9l1.2 5 5.3 3.6V19l-5.2-1.3-.400 3.3 1.7 1.3v1l-2.6-.600-2.6.600v-1l1.7-1.3-.400-3.3L10 19v-1.4l5.3-3.6z"/></svg><span><b>Online battle</b>Fight up to five other real pilots over the internet</span></button>
+    </div>
+    <footer><button id="optB" class="ghost">Controls and options</button></footer>
   </main>
+
+  <section id="free" class="sheet">
+    <h2>Free mode</h2>
+    <div id="list" role="radiogroup" aria-label="Choose a flight"></div>
+    <div id="brief"></div>
+    <label id="f-sky" hidden>Time of day<select id="f-light"><option value="dawn">Dawn</option><option value="noon">Midday</option><option value="late">Late afternoon</option><option value="storm">Storm</option><option value="dusk">Dusk</option></select></label>
+    <footer><button id="fly" class="go">Fly</button><button id="f-back" class="ghost">Back</button></footer>
+  </section>
+
+  <section id="online" class="sheet">
+    <h2>Online battle</h2>
+    <div id="n-pick">
+      <p>Everyone for themselves for five minutes. Whoever shoots down the most pilots wins. Play against anyone, or open a room for friends.</p>
+      <label>Your pilot name<input id="n-name" type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button id="n-make" class="ghost">Open a room</button></div>
+      <label>Room code from a friend<span class="row"><input id="n-code" type="text" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button id="n-join" class="ghost">Join</button></span></label>
+    </div>
+    <div id="n-room" hidden><p>Your room is open. Send friends the invite, or tell them this code. Then come back here: the room works only while this page is open on your screen.</p><b id="n-big"></b><button id="n-share" class="ghost">Share invite</button></div>
+    <p id="n-msg" role="status"></p>
+    <p class="how">Other pilots see your pilot name. Browsers in a battle may connect directly to each other, which lets them see each other's internet address. Jets are closer in strength online, and upgrades do not count.</p>
+    <footer><button id="n-quick" class="go">Quick match</button><button id="n-enter" class="go" hidden>Start flying</button><button id="n-back" class="ghost">Back</button></footer>
+  </section>
 
   <section id="options" class="sheet" hidden>
     <h2 id="optT">Controls and options</h2>
+    <div id="optN" hidden><p></p><button id="n-share2" class="ghost">Share invite</button></div>
     <dl id="keys"></dl>
     <div class="opts">
       <label>Flight style<select id="o-flight"><option value="assist">Assisted: jet levels itself</option><option value="full">Full roll: loops and rolls</option></select></label>
@@ -86,16 +111,18 @@
   <section id="load"><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p id="loadP">Getting the jet ready</p><i class="bar"><u id="loadB"></u></i></section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script src="js/util.js?v=6"></script>
-<script src="js/world.js?v=6"></script>
-<script src="js/post.js?v=6"></script>
-<script src="js/models.js?v=6"></script>
-<script src="js/fx.js?v=6"></script>
-<script src="js/audio.js?v=6"></script>
-<script src="js/input.js?v=6"></script>
-<script src="js/hud.js?v=6"></script>
-<script src="js/jets.js?v=6"></script>
-<script src="js/hangar.js?v=6"></script>
-<script src="js/game.js?v=6"></script>
+<script src="js/util.js?v=7"></script>
+<script src="js/world.js?v=7"></script>
+<script src="js/post.js?v=7"></script>
+<script src="js/models.js?v=7"></script>
+<script src="js/fx.js?v=7"></script>
+<script src="js/audio.js?v=7"></script>
+<script src="js/input.js?v=7"></script>
+<script src="js/hud.js?v=7"></script>
+<script src="js/jets.js?v=7"></script>
+<script src="js/hangar.js?v=7"></script>
+<script src="js/room.js?v=7"></script>
+<script src="js/net.js?v=7"></script>
+<script src="js/game.js?v=7"></script>
 </body>
 </html>

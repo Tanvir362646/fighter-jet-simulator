@@ -48,7 +48,7 @@ const CRAFT = [
   { id: 'titan', name: 'Titan', cost: 3000, about: 'Heavy hitter with twelve missiles and thick armour.', cruise: 178, boost: 315, turn: .92, hit: .62, tubes: 12 },
   { id: 'zero', name: 'Zero', cost: 6000, about: 'Hypersonic prototype. The best jet in the strait.', cruise: 218, boost: 450, turn: 1.2, hit: .8, tubes: 10 }
 ];
-const craft = () => CRAFT.find(c => c.id === PURSE.jet) || CRAFT[0];
+const craft = () => { const c = CRAFT.find(c => c.id === PURSE.jet) || CRAFT[0]; return G.net ? NET.fair(c) : c; };
 function setJet(id) {                          // swap the model; the wingtip trails carry over
   if (my.kind !== id) { const old = my; scene.remove(old.g); fxScene.remove(old.flames); old.fm.dispose(); old.hot.material.dispose(); my = Models.jet(id, fxScene, true); my.kind = id; my.vap = old.vap; my.vap.forEach(t => t.cut()); my.g.position.copy(P.pos); my.g.quaternion.copy(P.q); scene.add(my.g); }
   wearPaint(id); const box = $('msl'), n = craft().tubes; if (box.children.length !== n) { box.innerHTML = '<i></i>'.repeat(n); box.classList.toggle('many', n > 8); }

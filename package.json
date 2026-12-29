@@ -1,0 +1,9 @@
+{
+  "name": "fighter-jet-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D fighter jet game for the browser, with a small server for online battles",
+  "author": "Tanvir Rahman",
+  "scripts": { "start": "node server/server.js", "test": "node --test server/server.test.js" },
+  "engines": { "node": ">=20" }
+}

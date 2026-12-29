@@ -19,12 +19,15 @@ const SORTIES = [
     waves: [{ bomber: 4, shrike: 3 }], say: ['Four bombers inbound for Halcyon. Nothing gets through.'] },
   { id: 'last-light', name: 'Last light', sub: 'Dusk', light: 'dusk', par: 240, brief: 'The raiders have sent their best pilot. Clear the escorts, then face the Nightjar. It dodges missiles, so keep your guns warm.', goal: 'Bring down the Nightjar',
     waves: [{ vulture: 2, shrike: 2 }, { nightjar: 1, vulture: 2 }], say: ['Four on the scope, and something faster behind them.', 'That black jet is the Nightjar. All yours, Kestrel One.'] },
-  { id: 'open-patrol', name: 'Open patrol', sub: 'Endless', light: 'late', endless: true, brief: 'Wave after wave until you are shot down. You get repairs and a full rack between waves.', goal: 'Survive', waves: [], say: ['No plan today, just keep them off us.'] }
+  { id: 'open-patrol', name: 'Open patrol', sub: 'Endless', light: 'late', endless: true, brief: 'Wave after wave until you are shot down. You get repairs and a full rack between waves.', goal: 'Survive', waves: [], say: ['No plan today, just keep them off us.'] },
+  { id: 'free-flight', name: 'Free flight', sub: 'No raiders', light: 'late', free: true, brief: 'The strait is yours. No raiders and no clock: explore, practise, and collect coins and diamonds for as long as you like.', goal: 'Free flight', waves: [], say: [''] },
+  { id: 'online', name: 'Online battle', sub: 'Other pilots', light: 'late', net: true, brief: '', goal: 'Online battle', waves: [], say: [''] }
 ];
+const FREE = 6, ONLINE = 7, SHOWN = [FREE, 0, 1, 2, 3, 4, 5];      // the order in the Free mode list
 
 const G = { screen: 'load', t: 0, slow: 1, enemies: [], missiles: [], bullets: [], flares: [], loot: [], fields: [], score: 0, chain: 0, chainT: 0, sortie: 0, carrier: null, closest: 0,
   mult() { return Math.min(2.5, 1 + Math.max(0, this.chain - 1) * .25); },
-  objective() { const S = SORTIES[this.sortie], n = this.enemies.filter(e => !e.dead && e.goal).length; if (S.endless) return `Wave ${this.wave}, ${n} left`; const later = S.waves.slice(this.wave).reduce((s, w) => s + Object.entries(w).reduce((a, [k, v]) => a + (!S.only || S.only === k ? v : 0), 0), 0); return `${n + later} to go`; } };
+  objective() { const S = SORTIES[this.sortie]; if (S.net) return NET.status(); if (S.free) return 'Fly wherever you like'; const n = this.enemies.filter(e => !e.dead && e.goal).length; if (S.endless) return `Wave ${this.wave}, ${n} left`; const later = S.waves.slice(this.wave).reduce((s, w) => s + Object.entries(w).reduce((a, [k, v]) => a + (!S.only || S.only === k ? v : 0), 0), 0); return `${n + later} to go`; } };
 const OPT = { flight: 'assist', quality: 'auto', invert: false, blur: true, sfx: true, music: true, swap: false, size: 'normal', auto: false, buzz: true }, BEST = {};
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('kestrel-' + k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem('kestrel-' + k, JSON.stringify(v)); } catch (_) {} } };
 Object.assign(OPT, store.get('options')); Object.assign(BEST, store.get('best'));
@@ -45,7 +48,7 @@ function clearField() {
   for (const e of G.enemies) removeEnemy(e); G.enemies.length = 0; for (const m of G.missiles) endMissile(m); G.missiles.length = G.bullets.length = G.flares.length = 0;
   if (G.carrier) scene.remove(G.carrier.g); G.carrier = null; clearLoot(); FX.clear();
 }
-function removeEnemy(e) { scene.remove(e.g); if (e.j) fxScene.remove(e.j.flames); if (e.trail) e.trail.live = false; if (e.smoke) e.smoke.live = false; }
+function removeEnemy(e) { if (e.net && e.net.e === e) e.net.e = null; scene.remove(e.g); if (e.j) fxScene.remove(e.j.flames); if (e.trail) e.trail.live = false; if (e.smoke) e.smoke.live = false; }
 function spawn(kind, i, n) {
   const S = SORTIES[G.sortie], T = S.endless ? { ...TYPES[kind], hp: Math.round(TYPES[kind].hp * (1 + G.wave * .05)) } : TYPES[kind], e = { T, kind, hp: T.hp, pos: new V3(), vel: new V3(), fwd: new V3(), up: new V3(0, 1, 0), st: 'engage', tm: rand(3, 6), gunT: rand(1.5, 3.5), misT: T.ship ? rand(14, 34) : rand(6, 11), nerve: rand(1, 3), burst: 0, dodge: rand(TAU), goal: !S.only || S.only === kind, want: new V3() };
   if (T.ship) {                                       // look for open water ahead of the player
@@ -68,11 +71,11 @@ function nextWave() {
 function relight(name) { const p = World.setLight(name); if (p) Post.setGrade(p); }
 async function start(i) {
   if (G.busy) return; G.busy = true; try { if (!(history.state && history.state.fly)) history.pushState({ fly: 1 }, ''); } catch (_) {}      // so that Back pauses the flight instead of leaving
-  Snd.init(); Snd.click(); Post.fadeOut(3); await wait(380);
-  G.sortie = i; G.flight = (G.flight || 0) + 1; HUD.radioT = HUD.toastT = 0; const S = SORTIES[i]; clearField(); relight(S.light); resetPlayer();
+  if (!document.hidden) { Snd.init(); Snd.click(); } Post.fadeOut(3); await wait(380); if (SORTIES[i].net && !NET.on) { G.busy = false; Post.fadeIn(1.4); return; }
+  G.sortie = i; G.flight = (G.flight || 0) + 1; HUD.radioT = HUD.toastT = 0; const S = SORTIES[i]; clearField(); G.net = !!S.net; relight(S.light); resetPlayer();
   Object.assign(G, { t: 0, slow: 1, score: 0, chain: 0, chainT: 0, wave: 0, down: 0, over: 0, won: false, taken: 0, closest: 0, gotCoins: 0, gotGems: 0, trailsLeft: 6, trailN: 0, lootT: 3 });
   if (S.guard) { const g = Models.ship('carrier'); G.carrier = { g, pos: new V3(120, 0, 700), T: { len: 300 } }; scene.add(g); }
-  Input.thr = .5; nextWave(); HUD.text('objT', S.goal); show('play'); HUD.resize(HUD.w, HUD.h); Snd.level = 1; Post.fadeIn(.8); Post.fresh = 3; G.busy = false;
+  Input.thr = .5; nextWave(); if (S.net) NET.arrive(); HUD.text('objT', S.goal); show('play'); HUD.resize(HUD.w, HUD.h); Snd.level = 1; Post.fadeIn(.8); Post.fresh = 3; G.busy = false; if (document.hidden) pause();
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -133,8 +136,8 @@ function crash() {
   if (!CALM) FX.shake = 1.5;
 }
 function hurtPlayer(d, why) {
-  if (!P.alive || G.over && G.won) return; if (d < 900) d *= (1 - .1 * level('armour')) * craft().hit; P.hp -= d; P.hurtT = 0; G.taken += Math.min(d, 100); Post.hurt = Math.min(1, Math.max(Post.hurt, .22) + d * .018); if (!CALM) FX.shake = Math.min(1.5, FX.shake + .2 + d * .025); Snd.hurt(); buzz(d > 12 ? 60 : 18);
-  if (P.hp <= 0) { P.hp = 0; P.alive = false; my.g.visible = my.flames.visible = false; my.vap.forEach(t => t.cut()); FX.explode(P.pos.clone(), 1.25, P.vel.clone().multiplyScalar(.4)); Snd.boom(0, 1.2); finish(false, why || 'You were shot down.'); }
+  if (!P.alive || G.over && G.won || G.net && NET.safe > 0 && d < 900) return; if (d < 900) d *= (1 - .1 * level('armour')) * craft().hit; P.hp -= d; P.hurtT = 0; G.taken += Math.min(d, 100); Post.hurt = Math.min(1, Math.max(Post.hurt, .22) + d * .018); if (!CALM) FX.shake = Math.min(1.5, FX.shake + .2 + d * .025); Snd.hurt(); buzz(d > 12 ? 60 : 18);
+  if (P.hp <= 0) { P.hp = 0; P.alive = false; my.g.visible = my.flames.visible = false; my.vap.forEach(t => t.cut()); FX.explode(P.pos.clone(), 1.25, P.vel.clone().multiplyScalar(.4)); Snd.boom(0, 1.2); if (G.net) NET.fell(); else finish(false, why || 'You were shot down.'); }
 }
 
 // ---------------------------------------------------------------- weapons
@@ -153,15 +156,16 @@ function weapons(dt, c) {
   if (P.lock >= 1 && was < 1) { Snd.locked(); buzz(25); } else if (P.lock > 0 && P.lock < 1 && P.lock > was) { P.beep = (P.beep || 0) - dt; if (P.beep <= 0) { P.beep = .16 - P.lock * .08; Snd.lockBeep(760 + P.lock * 420); } }
   // guns: rounds bend slightly towards the lead point when the nose is nearly on
   P.gunT -= dt; const fire = !P.jam && (c.gun || OPT.auto && Input.touch && P.heat < .8 && list.some(onTarget));
+  P.firing = !!fire;
   if (fire) for (; P.gunT <= 0; P.gunT += .05) {
     const d = P.fwd.clone(); let best = .085; for (const o of list) if (o.d < 1700) { const t = o.d / 1500, l = o.e.pos.clone().addScaledVector(o.e.vel, t).addScaledVector(P.vel, -t).sub(P.pos).normalize(), a = Math.acos(clamp(l.dot(P.fwd), -1, 1)), lim = best + o.e.T.r / o.d; if (a < lim) { best = a; d.copy(P.fwd).lerp(l, .88).normalize(); } }
     d.x += rand(-.0035, .0035); d.y += rand(-.0035, .0035); d.z += rand(-.0035, .0035); P.side *= -1;
     const m = new V3(1.3 * P.side, .2, -6).applyQuaternion(P.q).add(P.pos); G.bullets.push({ p: m.addScaledVector(P.vel, rand(0, .012)), v: d.multiplyScalar(1500).add(P.vel), l: 1.25, mine: true, dmg: 5 }); FX.glow.add(m, P.vel, .05, 3.4, 5, [26, 14, 5], [10, 4, 1], 1, 0, 0, 1);
     P.shots++; P.heat += .019 * (1 - .12 * level('guns')); Snd.gun(); if (P.heat >= 1) { P.jam = true; P.gunT = 0; break; } }
   else P.gunT = Math.max(0, P.gunT);
-  if (c.missile) { const i = P.rack.findIndex(v => v <= 0); if (P.lock >= 1 && i >= 0) { P.rack[i] = reloadTime(); const o = new V3(...(my.J.stores[i])).applyQuaternion(P.q).add(P.pos); launch(o, P.fwd.clone(), P.speed + 90, P.target, true); Snd.missile(); } else { Snd.deny(); HUD.toast(i < 0 ? 'Missiles reloading' : 'No lock yet', .8); } }
+  if (c.missile) { const i = P.rack.findIndex(v => v <= 0); if (P.lock >= 1 && i >= 0) { P.rack[i] = reloadTime(); const o = new V3(...(my.J.stores[i])).applyQuaternion(P.q).add(P.pos); launch(o, P.fwd.clone(), P.speed + 90, P.target, true); if (P.target.net) NET.fired(P.target); Snd.missile(); } else { Snd.deny(); HUD.toast(i < 0 ? 'Missiles reloading' : 'No lock yet', .8); } }
   my.stores.forEach((m, i) => { m.visible = P.rack[i] <= 1.6; });
-  if (c.flare) { if (P.flares >= 1) { P.flares--; Snd.flare(); for (let i = 0; i < 8; i++) G.flares.push({ p: P.pos.clone().addScaledVector(P.fwd, -6), v: P.vel.clone().multiplyScalar(.45).add(new V3(rand(-1, 1), rand(-.7, .1), rand(-1, 1)).normalize().multiplyScalar(62)), l: rand(2, 2.9) }); for (const m of G.missiles) if (!m.mine && m.target === P && m.p.distanceTo(P.pos) < 1700 && Math.random() < .9) m.target = G.flares[G.flares.length - 1 - Math.floor(Math.random() * 6)]; } else Snd.deny(); }
+  if (c.flare) { if (P.flares >= 1) { P.flares--; Snd.flare(); if (G.net) NET.send(['f', NET.uid]); for (let i = 0; i < 8; i++) G.flares.push({ p: P.pos.clone().addScaledVector(P.fwd, -6), v: P.vel.clone().multiplyScalar(.45).add(new V3(rand(-1, 1), rand(-.7, .1), rand(-1, 1)).normalize().multiplyScalar(62)), l: rand(2, 2.9) }); for (const m of G.missiles) if (!m.mine && m.target === P && m.p.distanceTo(P.pos) < 1700 && Math.random() < .9) m.target = G.flares[G.flares.length - 1 - Math.floor(Math.random() * 6)]; } else Snd.deny(); }
 }
 function launch(p, dir, speed, target, mine) { const g = new THREE.Mesh(Models.missileGeo, Models.missileMat); if (!mine) g.scale.setScalar(1.3); scene.add(g); G.missiles.push({ g, p, d: dir, s: speed, target, mine, l: mine ? 7 : 8, t: 0, trail: FX.trail({ w0: 1.7, w1: 14, life: 3, a: .85, step: 15, col: mine ? [1.05, 1.03, 1] : [1.5, .20, .09] }) });
   for (let i = 0; i < 6; i++) FX.puff(p, dir.clone().multiplyScalar(speed * rand(.35, .8)).add(new V3(rand(-9, 9), rand(-9, 5), rand(-9, 9))), { dark: 1, s0: 2.5, s1: 11, a: .5, life: rand(.7, 1.3) }); }   // raiders' missiles leave red smoke, so they can be seen coming
@@ -170,12 +174,12 @@ function turnTo(f, want, max) { const a = Math.acos(clamp(f.dot(want), -1, 1)); 
 const T1 = new V3(), T2 = new V3(), T3 = new V3();
 function flyMissiles(dt) {
   for (const m of G.missiles) {
-    m.t += dt; m.l -= dt; const top = m.mine ? 690 : 455, tg = m.target; m.s += (top - m.s) * damp(2.4, dt); const tp = tg && (tg.pos || tg.p);
+    m.t += dt; m.l -= dt; const top = m.pvp ? 590 : m.mine ? 690 : 455, tg = m.target; m.s += (top - m.s) * damp(2.4, dt); const tp = tg && (tg.pos || tg.p);
     if (tp && !tg.dead && m.t > .18) {
-      const d = m.p.distanceTo(tp), v = tg.vel || tg.v; T1.copy(tp).addScaledVector(v, Math.min(d / m.s, 1.3)).sub(m.p).normalize(); const a = turnTo(m.d, T1, (m.mine ? tg.st === 'break' ? 1.35 : 2.2 : 1.02) * dt);
-      if (a > (m.mine ? 1.7 : 1.35) && d < 650) m.target = null;                                   // overshot: the player out-turned it
+      const d = m.p.distanceTo(tp), v = tg.vel || tg.v; T1.copy(tp).addScaledVector(v, Math.min(d / m.s, 1.3)).sub(m.p).normalize(); const a = turnTo(m.d, T1, (m.pvp ? 1.3 : m.mine ? tg.st === 'break' ? 1.35 : 2.2 : 1.02) * dt);
+      if (a > (m.mine && !m.pvp ? 1.7 : 1.35) && d < 650) m.target = null;                                   // overshot: the player out-turned it
       const r = tg === P ? 11 : tg.T ? Math.max(15, tg.T.r + 4) : 14;
-      if (d < r + m.s * dt || tg.T && tg.T.big && nearAxis(tg, m.p) < tg.T.r + 8) { if (tg === P) hurtPlayer(27, 'A missile got you.'); else if (tg.T) hurt(tg, 62, m.p, true); FX.explode(m.p.clone(), .55, T2.copy(v).multiplyScalar(.5)); Snd.boom(m.p.distanceTo(P.pos), .7); endMissile(m); continue; }
+      if (d < r + m.s * dt || tg.T && tg.T.big && nearAxis(tg, m.p) < tg.T.r + 8) { if (tg === P) { if (m.pvp) NET.struck(m.from); else hurtPlayer(27, 'A missile got you.'); } else if (tg.T) hurt(tg, 62, m.p, true); FX.explode(m.p.clone(), .55, T2.copy(v).multiplyScalar(.5)); Snd.boom(m.p.distanceTo(P.pos), .7); endMissile(m); continue; }
     }
     m.p.addScaledVector(m.d, m.s * dt); m.g.position.copy(m.p); m.g.quaternion.setFromUnitVectors(T3.set(0, 0, -1), m.d); T2.copy(m.p).addScaledVector(m.d, -2); m.trail.add(T2, 1); if (Math.random() < dt * 60) FX.fire(T2, T3.copy(m.d).multiplyScalar(m.s * .6), .1, 3.4, 1.6, .9);
     if (m.l <= 0 || m.p.y < 1 || World.ground(m.p.x, m.p.z) > m.p.y) { FX.explode(m.p.clone(), .32); Snd.boom(m.p.distanceTo(P.pos), .4); endMissile(m); }
@@ -189,7 +193,7 @@ function flyBullets(dt) {
     b.l -= dt; const n = 3; for (let i = 0; i < n && b.l > 0; i++) {
       b.p.addScaledVector(b.v, dt / n);
       if (b.mine) { for (const e of G.enemies) if (!e.dead && nearAxis(e, b.p) < e.T.r) { b.l = 0; P.hits++; HUD.hits = .14; Snd.tick2(); hurt(e, b.dmg, b.p); FX.hit(b.p, e.vel); break; } }
-      else if (P.alive && b.p.distanceToSquared(P.pos) < 72) { b.l = 0; FX.hit(b.p, P.vel); hurtPlayer(b.dmg); }
+      else if (!b.show && P.alive && b.p.distanceToSquared(P.pos) < 72) { b.l = 0; FX.hit(b.p, P.vel); hurtPlayer(b.dmg); }
     }
     if (b.p.y < 1.5) { b.l = 0; if (Math.random() < .5) FX.puff(b.p, new V3(0, rand(18, 34), 0), { dark: 1.3, life: .7, s0: 3, s1: 11, grav: 40 }); } else if (b.p.y < 700 && World.ground(b.p.x, b.p.z) > b.p.y) { b.l = 0; FX.puff(b.p, new V3(rand(-8, 8), rand(6, 16), rand(-8, 8)), { dark: .5, life: .8, s0: 3, s1: 12 }); }
   }
@@ -197,8 +201,9 @@ function flyBullets(dt) {
 }
 
 // ---------------------------------------------------------------- raiders
+// A real pilot (e.net) is only told about the hit; their own browser takes the damage.
 function hurt(e, d, at, big) {
-  if (e.dead) return; e.hp -= d; if (e.hp < e.T.hp * .5 && !e.smoke && !e.T.ship) e.smoke = FX.trail({ w0: 2, w1: 10, life: 1.6, a: .6, step: 9, col: [.22, .2, .2] });
+  if (e.dead) return; if (e.net) { if (!big) NET.hit(e, d); return; } e.hp -= d; if (e.hp < e.T.hp * .5 && !e.smoke && !e.T.ship) e.smoke = FX.trail({ w0: 2, w1: 10, life: 1.6, a: .6, step: 9, col: [.22, .2, .2] });
   if (e.st !== 'break' && !e.T.big && e.nerve < 1) { e.st = 'break'; e.tm = rand(1.4, 2.4); e.nerve = rand(3, 5); }
   if (e.hp <= 0) { e.dead = true; G.down++; G.chain = G.chainT > 0 ? G.chain + 1 : 1; G.chainT = 9; const pts = Math.round(e.T.pts * G.mult() / 10) * 10; G.score += pts; earn(Math.round(e.T.pts / 20), e.kind === 'nightjar' ? 2 : 0); HUD.toast(`${e.T.name} ${e.T.ship ? 'sunk' : 'down'}  +${pts}`);
     const s = e.T.big ? 1.9 : 1; FX.explode(e.pos.clone().addScaledVector(UP, e.T.ship ? 14 : 0), s, e.vel); Snd.boom(e.pos.distanceTo(P.pos), e.T.big ? 1.3 : 1); if (!CALM) FX.shake = Math.min(1.4, FX.shake + clamp(1 - e.pos.distanceTo(P.pos) / 700, 0, 1)); e.fall = e.T.ship ? 9 : e.T.big ? 5 : Math.random() < .5 ? rand(1.3, 2.6) : 0; e.spin = rand(-4, 4); e.boomT = .3; }
@@ -229,6 +234,7 @@ function flyFighter(e, dt) {
 function flyEnemies(dt) {
   G.closest = 0;
   for (const e of G.enemies) {
+    if (e.net) { NET.fly(e, dt); continue; }
     if (e.dead) {
       e.fall -= dt; e.boomT -= dt;
       if (e.T.ship) { e.sink = (e.sink || 0) + dt; e.g.position.set(e.pos.x, -e.sink * 3.2, e.pos.z); e.g.rotation.set(e.sink * .035, e.yaw, e.sink * .05); if (Math.random() < dt * 22) FX.puff(e.pos.clone().add(new V3(rand(-9, 9), 14, 0)).addScaledVector(e.fwd, rand(-50, 50)), new V3(rand(-4, 4), rand(16, 30), rand(-4, 4)), { dark: .13, life: 3.4, s0: 10, s1: 52, a: .75 }); if (Math.random() < dt * 9) FX.fire(e.pos.clone().add(new V3(rand(-7, 7), 16 - e.sink * 2.5, 0)).addScaledVector(e.fwd, rand(-40, 40)), new V3(0, 14, 0), .7, 9, 22); }
@@ -252,6 +258,10 @@ function pose(e) { ma.lookAt(T1.set(0, 0, 0), e.fwd, e.up); e.g.quaternion.setFr
 // ---------------------------------------------------------------- how a sortie ends
 function finish(win, why) { if (G.over) return; G.over = win ? 2.8 : 2.4; G.won = win; G.why = why; if (win && !CALM) G.slow = .32; Snd.level = 0; const id = G.flight; if (win) setTimeout(() => { if (G.screen === 'play' && G.flight === id) HUD.radio('Magpie', pick(['Clean sky. Come home, Kestrel One.', 'That is the last of them. Lovely flying.', 'Strait is clear. Drinks are on Halcyon.'])); }, 700); }
 function debrief() {
+  if (SORTIES[G.sortie].free) {
+    $('resT').textContent = 'Flight over'; $('resP').textContent = G.why; $('wings').innerHTML = ''; $('stats').innerHTML = [['Time in the air', mmss(G.t)], ['Coins earned', G.gotCoins.toLocaleString()], ['Diamonds earned', G.gotGems]].map(([a, v]) => `<dt>${a}</dt><dd>${v}</dd>`).join('');
+    $('resF').innerHTML = '<button class="go" id="r-again">Fly again</button><button class="ghost" id="r-menu">Free mode</button>'; $('r-again').onclick = () => start(FREE); $('r-menu').onclick = toMenu; show('result'); return;
+  }
   const S = SORTIES[G.sortie], acc = P.shots ? P.hits / P.shots : 0, fast = G.t < S.par, tough = G.taken <= 50; let wings = 0; if (S.endless) wings = G.wave > 9 ? 3 : G.wave > 6 ? 2 : G.wave > 3 ? 1 : 0; else if (G.won) wings = 1 + (fast ? 1 : 0) + (tough ? 1 : 0);
   if (G.won) G.score += Math.max(0, Math.round((S.par - G.t) * 5 / 10) * 10) + Math.round(P.hp) * 5;
   const b = BEST[S.id] || { score: 0, wings: 0 }, fresh = G.score > b.score && (G.won || S.endless); if (G.won || S.endless) BEST[S.id] = { score: Math.max(b.score, G.score), wings: Math.max(b.wings, wings) }; store.set('best', BEST);
@@ -259,13 +269,13 @@ function debrief() {
   $('resT').textContent = G.won ? 'Sortie complete' : S.endless ? `Wave ${G.wave} reached` : 'Sortie failed'; $('resP').textContent = G.won ? `${S.name} is done.` : G.why; $('wings').innerHTML = wingRow(wings);
   const t = `${Math.floor(G.t / 60)}:${String(Math.floor(G.t % 60)).padStart(2, '0')}`, par = `${Math.floor(S.par / 60)}:${String(S.par % 60).padStart(2, '0')}`, rows = [['Score', G.score.toLocaleString() + (fresh ? ' (best yet)' : ''), 1], ['Best', (BEST[S.id]?.score || 0).toLocaleString()], ['Raiders down', G.down], ['Gun accuracy', Math.round(acc * 100) + '%'], [S.endless ? 'Time' : `Time (second wings under ${par})`, t]]; if (!S.endless) rows.push(['Damage taken (third wings at 50 or less)', Math.round(G.taken)]); rows.splice(2, 0, ['Coins earned', G.gotCoins.toLocaleString()], ['Diamonds earned', G.gotGems]);
   $('stats').innerHTML = rows.map(([a, v, big]) => `<dt>${a}</dt><dd${big ? ' class="big"' : ''}>${v}</dd>`).join('');
-  const more = G.won && G.sortie < SORTIES.length - 1; $('resF').innerHTML = `${more ? '<button class="go" id="r-next">Next sortie</button>' : ''}<button class="${more ? 'ghost' : 'go'}" id="r-again">Fly it again</button><button class="ghost" id="r-menu">All sorties</button>`;
+  const more = G.won && G.sortie < 5; $('resF').innerHTML = `${more ? '<button class="go" id="r-next">Next sortie</button>' : ''}<button class="${more ? 'ghost' : 'go'}" id="r-again">Fly it again</button><button class="ghost" id="r-menu">Free mode</button>`;
   if (more) $('r-next').onclick = () => start(G.sortie + 1); $('r-again').onclick = () => start(G.sortie); $('r-menu').onclick = toMenu; show('result'); Snd.fanfare(G.won || wings > 0); (more ? $('r-next') : $('r-again')).focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- camera
 function flyCamera(dt) {
-  if (G.screen === 'menu' || G.screen === 'hangar' || G.screen === 'result' && P.alive || G.screen === 'options' && !G.paused) {      // slow orbit for the menu, with the jet kept clear of the panel
+  if (G.screen === 'menu' || G.screen === 'free' || G.screen === 'online' || G.screen === 'hangar' || G.screen === 'result' && P.alive || G.screen === 'options' && !G.paused) {      // slow orbit for the menu, with the jet kept clear of the panel
     cam.t += dt * (CALM ? 0 : 1); const a = 2.45 + Math.sin(cam.t * .11) * .75, r = 23 + Math.sin(cam.t * .17) * 3; T1.set(Math.sin(a) * r, 2.6 + Math.sin(cam.t * .13) * 3.6, Math.cos(a) * r).applyAxisAngle(UP, P.yaw); camera.position.copy(P.pos).add(T1); camera.up.copy(UP); camera.lookAt(P.pos); camera.fov = 48; view(true);
   } else {
     view(false); const lead = damp(6.2, dt);
@@ -284,7 +294,8 @@ function step(dt, c) {
   if (G.screen === 'play') {
     const s = dt * G.slow; G.slow += (1 - G.slow) * damp(G.over && G.won ? .35 : 3, dt); if (!G.over) G.t += dt; G.chainT -= dt; if (G.chainT <= 0) G.chain = 0;
     if (P.alive) { flyPlayer(s, c); if (!G.over || G.won) weapons(s, c); } flyEnemies(s); flyMissiles(s); flyBullets(s); flyLoot(s);
-    if (!G.over) { const left = G.enemies.filter(e => !e.dead && e.goal).length; if (!left && !nextWave()) finish(true); } else { G.over -= dt; if (G.over < .55) Post.fadeOut(2.2); if (G.over <= 0) { debrief(); Post.fadeIn(1.2); if (!P.alive) { clearField(); resetPlayer(); P.pos.y = 700; } } }
+    if (G.net) NET.step(s); else if (SORTIES[G.sortie].free && !G.over) G.trailsLeft = Math.max(G.trailsLeft, 2);
+    else if (!G.over) { const left = G.enemies.filter(e => !e.dead && e.goal).length; if (!left && !nextWave()) finish(true); } else { G.over -= dt; if (G.over < .55) Post.fadeOut(2.2); if (G.over <= 0) { debrief(); Post.fadeIn(1.2); if (!P.alive) { clearField(); resetPlayer(); P.pos.y = 700; } } }
     G.warnT = (G.warnT || 0) - dt; if (P.threat < 1e8 && P.alive && G.warnT <= 0) { G.warnT = clamp(P.threat / 3600, .11, .42); Snd.warn(G.flip = !G.flip); }
     P.pullT = (P.pullT || 0) - dt; if (P.pull && P.alive && !G.over && P.pullT <= 0) { P.pullT = P.pull > 1 ? .34 : .62; Snd.pull(P.pull > 1); }
     P.alarmT -= dt; if (P.hp < 25 && P.alive && !G.over && P.threat > 1e8 && !P.pull && P.alarmT <= 0) { P.alarmT = 1.5; Snd.alarm(); } Snd.level = G.over ? 0 : P.threat < 1e8 || G.enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 1300) ? 2 : 1;
@@ -304,7 +315,7 @@ function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (real <= 0) return; run(Math.min(real, .05)); tune(real);
 }
 function run(dt) {
-  const c = Input.read(OPT, dt); if (G.screen === 'play' && c.pause) { pause(); return; } if (G.screen === 'options' && c.pause && G.paused) { resume(); return; } if (G.screen === 'hangar' && c.pause) { closeHangar(); return; } if (c.view && G.screen === 'play') cam.view ^= 1;
+  const c = Input.read(OPT, dt); if (G.screen === 'play' && c.pause) { pause(); return; } if (G.screen === 'options' && c.pause && G.paused) { resume(); return; } if (G.screen === 'hangar' && c.pause) { closeHangar(); return; } if (G.screen === 'free' && c.pause) { show('menu'); return; } if (c.view && G.screen === 'play') cam.view ^= 1;
   const still = G.paused, s = still ? 0 : step(dt, c); if (!still) flyCamera(s || dt); Post.boost = still ? 0 : P.boost * (P.alive ? 1 : 0); Post.hurt = Math.max(0, Post.hurt - dt * 1.3);
   if (G.carrier) { G.carrier.g.position.set(P.pos.x + wrapd(G.carrier.pos.x - P.pos.x), Math.sin(G.t * .5) * .5, P.pos.z + wrapd(G.carrier.pos.z - P.pos.z)); }
   World.update(World.time = (World.time || 0) + s, camera, P.pos, P.pos); FX.update(s, camera, P.alive ? P.vel : T1.copy(P.vel).multiplyScalar(.12), G.bullets); Post.render(scene, fxScene, camera, still ? 0 : dt); Snd.engine(!still && P.alive && G.screen === 'play', clamp((P.speed - 100) / 230, 0, 1), P.boost);
@@ -318,22 +329,24 @@ function tune(real) {                                   // drop a quality step w
 // ---------------------------------------------------------------- menus
 const WING = '<svg viewBox="0 0 74 40" aria-hidden="true"><path fill="currentColor" d="M37 14 30 6 0 0l8 9-3 1 9 7-2 2 11 5-1 3 10-1 5 12 5-12 10 1-1-3 11-5-2-2 9-7-3-1 8-9-30 6z"/></svg>';
 const wingRow = n => `<span class="w" role="img" aria-label="${n} of 3 wings">${[0, 1, 2].map(i => i < n ? WING.replace('<svg', '<svg class="on"') : WING).join('')}</span>`;
-function show(s) { G.screen = s; document.body.dataset.screen = s === 'options' && !G.paused ? 'options' : s; $('options').hidden = s !== 'options'; $('result').hidden = s !== 'result'; $('hangar').hidden = s !== 'hangar'; if (s === 'menu') drawMenu(); Input.release(); }
+function show(s) { G.screen = s; document.body.dataset.screen = s === 'options' && !G.paused ? 'options' : s; $('options').hidden = s !== 'options'; $('result').hidden = s !== 'result'; $('hangar').hidden = s !== 'hangar'; if (s === 'menu') drawModes(); if (s === 'free') drawMenu(); if (s === 'online') NET.page(); Input.release(); }
+function drawModes() { $('purse').innerHTML = purseHTML() + '<em>Hangar</em>'; }
 function drawMenu() {
-  $('purse').innerHTML = purseHTML() + '<em>Hangar</em>';
-  $('list').innerHTML = SORTIES.map((s, i) => `<button role="radio" aria-checked="${i === G.sortie}" data-i="${i}"><span>${s.name}<small>${s.sub}</small></span>${wingRow(BEST[s.id]?.wings || 0)}</button>`).join('');
-  $('list').querySelectorAll('button').forEach(b => { b.onclick = () => { G.sortie = +b.dataset.i; Snd.init(); Snd.click(); drawMenu(); $('list').children[G.sortie].focus({ preventScroll: true }); }; b.ondblclick = () => start(G.sortie); });
-  const S = SORTIES[G.sortie], b = BEST[S.id]; $('brief').textContent = S.brief + (b ? ` Your best: ${b.score.toLocaleString()}.` : ''); if (World.now !== S.light && World.now) { Post.fadeOut(5); clearTimeout(G.lt); G.lt = setTimeout(() => { if (G.screen === 'menu') { relight(SORTIES[G.sortie].light); Post.fadeIn(1.8); } }, 230); }
+  if (SORTIES[G.sortie].net) G.sortie = FREE;
+  $('list').innerHTML = SHOWN.map(i => [SORTIES[i], i]).map(([s, i]) => `<button role="radio" aria-checked="${i === G.sortie}" data-i="${i}"><span>${s.name}<small>${s.sub}</small></span>${s.free ? '' : wingRow(BEST[s.id]?.wings || 0)}</button>`).join('');
+  $('list').querySelectorAll('button').forEach(b => { b.onclick = () => { G.sortie = +b.dataset.i; Snd.init(); Snd.click(); drawMenu(); $('list').children[SHOWN.indexOf(G.sortie)].focus({ preventScroll: true }); }; b.ondblclick = () => start(G.sortie); });
+  const S = SORTIES[G.sortie], b = BEST[S.id]; $('f-sky').hidden = !S.free; $('f-light').value = S.light; $('brief').textContent = S.brief + (b ? ` Your best: ${b.score.toLocaleString()}.` : ''); if (World.now !== S.light && World.now) { Post.fadeOut(5); clearTimeout(G.lt); G.lt = setTimeout(() => { if (G.screen === 'free') relight(SORTIES[G.sortie].light); if (!G.busy) Post.fadeIn(1.8); }, 230); }
 }
-function toMenu() { G.paused = false; clearField(); if (!P.alive) resetPlayer(); P.pos.y = Math.max(P.pos.y, 480); P.speed = 190; P.bank = 0; P.boost = 0; if (OPT.flight === 'full') { P.pitch = 0; P.q.setFromEuler(ea.set(0, P.yaw, 0)); } Post.fadeIn(1.4); show('menu'); Snd.level = 0; }
+function toMenu() { const page = G.net ? 'online' : 'free'; if (G.net) NET.leave(); G.paused = false; clearField(); if (!P.alive) resetPlayer(); P.pos.y = Math.max(P.pos.y, 480); P.speed = 190; P.bank = 0; P.boost = 0; if (OPT.flight === 'full') { P.pitch = 0; P.q.setFromEuler(ea.set(0, P.yaw, 0)); } Post.fadeIn(1.4); show(page); if (page === 'online') NET.say(''); Snd.level = 0; }
 function keysHelp() { const t = Input.touch, k = t ? [['Thumb area', 'Drag to steer'], ['Speed lever', 'Slide up for faster, down for slower. It stays put'], ['Fire', 'Hold for guns. The ring shows heat'], ['Missile', 'Tap once the ring is full'], ['Boost', 'Hold for the afterburner'], ['Brake', 'Hold to slow down and turn tighter'], ['Flares', 'Fool a missile that is chasing you'], ['Target', 'Next raider']] : [['Mouse, arrows or WASD', 'Steer'], ['Left click or Space', 'Guns'], ['Right click or E', 'Missile, once locked.'], ['Shift', 'Afterburner'], ['Mouse wheel, or Z and X', 'Speed: slower and faster'], ['Q or B', 'Brake, for tighter turns'], ['F', 'Flares'], ['R', 'Next target'], ['V', 'Nose view'], ['P or Esc', 'Pause']]; $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
-function options() { keysHelp(); $('optT').textContent = G.paused ? 'Paused' : 'Controls and options'; $('optF').innerHTML = G.paused ? '<button class="go" id="p-go">Carry on</button><button class="ghost" id="p-again">Restart sortie</button><button class="ghost" id="p-quit">All sorties</button>' : '<button class="go" id="p-back">Done</button>'; if (G.paused) { $('p-go').onclick = resume; $('p-again').onclick = () => { G.paused = false; start(G.sortie); }; $('p-quit').onclick = toMenu; } else $('p-back').onclick = () => show('menu'); show('options'); $('optF').firstElementChild.focus({ preventScroll: true }); }
-function pause() { if (G.screen !== 'play' || G.over) return; G.paused = true; Snd.click(); options(); }
-function resume() { Snd.init(); G.paused = false; Snd.click(); show('play'); HUD.resize(HUD.w, HUD.h); last = performance.now(); }
+function options() { keysHelp(); $('optT').textContent = G.paused ? (G.net ? 'Out of the fight' : 'Paused') : 'Controls and options'; $('optN').hidden = !(G.paused && G.net); if (G.paused && G.net) $('optN').firstElementChild.textContent = NET.pub ? 'The battle goes on without you. You come back in a new spot.' : `Room ${NET.room}. The battle goes on without you. You come back in a new spot.`; $('n-share2').hidden = NET.pub;
+  $('optF').innerHTML = G.paused && G.net ? '<button class="go" id="p-go">Carry on</button><button class="ghost" id="p-quit">Leave the battle</button>' : G.paused ? '<button class="go" id="p-go">Carry on</button><button class="ghost" id="p-again">Restart sortie</button><button class="ghost" id="p-quit">Free mode</button>' : '<button class="go" id="p-back">Done</button>'; if (G.paused) { $('p-go').onclick = resume; if ($('p-again')) $('p-again').onclick = () => { G.paused = false; start(G.sortie); }; $('p-quit').onclick = toMenu; } else $('p-back').onclick = () => show('menu'); show('options'); $('optF').firstElementChild.focus({ preventScroll: true }); }
+function pause() { if (G.screen !== 'play' || G.over) return; G.paused = true; if (G.net) NET.state(false); Snd.click(); options(); }
+function resume() { Snd.init(); G.paused = false; Snd.click(); show('play'); HUD.resize(HUD.w, HUD.h); last = performance.now(); if (G.net) NET.resumed(); }
 function bindOptions() {
   for (const k in OPT) { const e = $('o-' + k); if (!e) continue; if (e.type === 'checkbox') e.checked = OPT[k]; else e.value = OPT[k]; e.onchange = () => { OPT[k] = e.type === 'checkbox' ? e.checked : e.value; store.set('options', OPT); apply(k); }; }
   // The phone draws a drop-down list its own way up, sideways to a turned game, so there a tap moves to the next choice instead.
-  for (const s of document.querySelectorAll('.opts select')) s.parentNode.addEventListener('click', e => { if (!TURNED.matches) return; e.preventDefault(); s.selectedIndex = (s.selectedIndex + 1) % s.options.length; s.onchange(); Snd.click(); });
+  for (const s of document.querySelectorAll('.sheet label select')) s.parentNode.addEventListener('click', e => { if (!TURNED.matches) return; e.preventDefault(); s.selectedIndex = (s.selectedIndex + 1) % s.options.length; s.onchange(); Snd.click(); });
 }
 function layoutPad() { document.body.classList.toggle('swap', !!OPT.swap); $('fire').style.setProperty('--k', { small: .85, large: 1.18 }[OPT.size] || 1); }
 async function fullScreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (Input.touch && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {}); } } catch (_) {} }
@@ -352,9 +365,10 @@ async function boot(saved) {
     const fit = () => { const w = $('stage').clientWidth || 1, h = $('stage').clientHeight || 1; HUD.resize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); Post.resize(w, h); }; fit(); new ResizeObserver(fit).observe($('stage'));
     if (!navigator.vibrate) $('o-buzz').parentNode.remove(); bindOptions(); layoutPad();
     $('o-full').hidden = !document.fullscreenEnabled || navigator.maxTouchPoints > 1 && /iPad|iPhone|Macintosh/.test(navigator.userAgent);      // there, steering down would leave full screen
-    $('o-full').onclick = fullScreen; document.addEventListener('fullscreenchange', () => { $('o-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; if (!document.fullscreenElement) pause(); }); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('pauseB').addEventListener('touchstart', e => { e.preventDefault(); pause(); }, { passive: false });      // a click never comes while another finger is down
+    $('o-full').onclick = fullScreen; document.addEventListener('fullscreenchange', () => { $('o-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; if (!document.fullscreenElement) pause(); }); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('m-free').onclick = () => { Snd.init(); Snd.click(); show('free'); $('fly').focus({ preventScroll: true }); }; $('m-online').onclick = () => { Snd.init(); Snd.click(); show('online'); $('n-quick').focus({ preventScroll: true }); }; $('f-back').onclick = () => { Snd.click(); show('menu'); }; $('f-light').onchange = () => { SORTIES[FREE].light = $('f-light').value; drawMenu(); }; $('n-share2').onclick = e => NET.invite(e.currentTarget); NET.init();
+    $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('pauseB').addEventListener('touchstart', e => { e.preventDefault(); pause(); }, { passive: false });      // a click never comes while another finger is down
     $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; addEventListener('popstate', () => { if (G.screen !== 'play') return; pause(); try { history.pushState({ fly: 1 }, ''); } catch (_) {} }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (Snd.ctx) Snd.ctx.suspend().catch(() => {}); } else if (Snd.ctx) Snd.init(); });
-    if (saved && saved.sortie >= 0 && saved.sortie < SORTIES.length) G.sortie = saved.sortie; relight(SORTIES[G.sortie].light); resetPlayer(); bar(1); await measureBeat(); show('menu'); Post.fadeIn(.8); last = performance.now(); requestAnimationFrame(frame);
+    if (saved && saved.sortie >= 0 && saved.sortie <= FREE) G.sortie = saved.sortie; relight(SORTIES[G.sortie].light); resetPlayer(); bar(1); await measureBeat(); show(NET.fromLink() ? 'online' : 'menu'); Post.fadeIn(.8); last = performance.now(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('loadP').textContent = e.message || 'The game could not start.'; }
 }
 { const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ sortie: G.sortie })); if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data); }

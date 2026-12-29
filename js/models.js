@@ -141,9 +141,9 @@ const Models = {
   missileGeo: (() => { const z = () => [0, 0], b = [loft([[-1.7, 0, 0, .01, .01], [-1.35, 0, 0, .1, .1], [-1.0, 0, 0, .14, .14], [1.5, 0, 0, .14, .14], [1.6, 0, 0, .1, .1]], 10, z)]; for (const n of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (const [q, l, s] of [[1.0, .55, .42], [-.7, .35, .3]]) b.push(fin({ a: [n[0] * .1, n[1] * .1, q], b: [n[0] * s, n[1] * s, q + l * .6], c: [n[0] * s, n[1] * s, q + l], d: [n[0] * .1, n[1] * .1, q + l], n: [n[1], n[0], 0], t: [.02, .01], uv: z })); return merge(b); })(),
   missileMat: aired(new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: .45, metalness: .2 })),
 
-  jet(name, fx, shadows) {
+  jet(name, fx, shadows, coat) {
     const K = this.kind(name), g = new THREE.Group(), mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = !!shadows; g.add(m); return m; };
-    mesh(K.body, K.mat); mesh(K.dark, this.dark); mesh(K.canopy, this.glass); const hot = new THREE.Mesh(K.hot, this.hot.clone()); g.add(hot);
+    mesh(K.body, coat || K.mat); mesh(K.dark, this.dark); mesh(K.canopy, this.glass); const hot = new THREE.Mesh(K.hot, this.hot.clone()); g.add(hot);
     const flames = new THREE.Group(); flames.matrixAutoUpdate = true;
     const fm = new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: raw(16, 6, 2.2) });
     for (const [x, y, z, r] of K.J.nozzles) { const f = new THREE.Mesh(this.flameGeo, fm); f.position.set(x, y, z + r * .9); f.userData.r = r * .74; flames.add(f); }

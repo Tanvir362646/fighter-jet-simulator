@@ -22,7 +22,7 @@ function loadPurse() {                     // trust nothing in storage: a damage
   PURSE.own = PAINTS.map(p => p.id).filter(id => id === 'kestrel' || Array.isArray(s.own) && s.own.includes(id)); PURSE.paint = PURSE.own.includes(s.paint) ? s.paint : 'kestrel';
   PURSE.jets = CRAFT.map(c => c.id).filter(id => id === 'kestrel' || Array.isArray(s.jets) && s.jets.includes(id)); PURSE.jet = PURSE.jets.includes(s.jet) ? s.jet : 'kestrel';
 }
-const level = id => PURSE.up[id] || 0, reloadTime = () => RELOAD * (1 - .12 * level('reload'));
+const level = id => G.net ? 0 : PURSE.up[id] || 0, reloadTime = () => RELOAD * (1 - .12 * level('reload'));
 function earn(coins, gems = 0) { PURSE.coins += coins; PURSE.gems += gems; G.gotCoins = (G.gotCoins || 0) + coins; G.gotGems = (G.gotGems || 0) + gems; store.set('purse', PURSE); }
 function wearPaint(id) {
   const p = PAINTS.find(p => p.id === PURSE.paint), J = JETS[id], t = paint({ ...J, paint: { ...J.paint, ...p.paint } }), m = Models.kind(id).mat;

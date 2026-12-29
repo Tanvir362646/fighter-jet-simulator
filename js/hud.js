@@ -28,6 +28,7 @@ const HUD = {
     for (const e of G.enemies) {
       if (e.dead) continue; const p = this.project(e.pos, cam), dist = e.pos.distanceTo(P.pos), sel = e === P.target, on = !p.behind && p.x > 8 && p.x < w - 8 && p.y > 8 && p.y < h - 8, col = e.goal ? red : cream;
       if (on) {
+        if (e.net && !sel) { g.fillStyle = cream; g.textAlign = 'center'; g.font = '600 13px "Saira Semi Condensed",Arial'; g.fillText(e.T.name, p.x, p.y + clamp(e.T.len * h / dist * .85, 13, 90) + 13); }
         const r = clamp(e.T.len * h / dist * .85, 13, 90), q = r * .4;
         g.globalAlpha = sel ? 1 : .75; line(col, sel ? 2.4 : 1.6, () => { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(p.x + a * r, p.y + b * (r - q)); g.lineTo(p.x + a * r, p.y + b * r); g.lineTo(p.x + a * (r - q), p.y + b * r); } }); g.globalAlpha = 1;
         if (sel) {
