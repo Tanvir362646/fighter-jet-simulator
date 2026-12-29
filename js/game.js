@@ -137,6 +137,9 @@ function hurtPlayer(d, why) {
 }
 
 // ---------------------------------------------------------------- weapons
+// For automatic guns: is the nose on the point the rounds would need to reach, with no rock in between?
+const onTarget = ({ e, d }) => d < 1100 && T3.copy(e.pos).addScaledVector(e.vel, d / 1500).addScaledVector(P.vel, -d / 1500).sub(P.pos).angleTo(P.fwd) < .07 + e.T.r / d
+  && [.15, .3, .45, .6, .75, .9].every(k => World.ground(lerp(P.pos.x, e.pos.x, k), lerp(P.pos.z, e.pos.z, k)) <= lerp(P.pos.y, e.pos.y, k));
 function weapons(dt, c) {
   P.heat = Math.max(0, P.heat - dt * (P.jam ? .42 : .30)); if (P.jam && P.heat < .25) P.jam = false; P.flares = Math.min(3, P.flares + dt / 13); P.rack = P.rack.map(v => Math.max(0, v - dt));
   // choose a target: nearest the nose, unless the pilot asked for the next one
@@ -148,7 +151,7 @@ function weapons(dt, c) {
   if (cur && cur.a < .33 && cur.d < 2500) P.lock = Math.min(1, P.lock + dt / 1.25); else P.lock = Math.max(0, P.lock - dt * 2.2);
   if (P.lock >= 1 && was < 1) { Snd.locked(); buzz(25); } else if (P.lock > 0 && P.lock < 1 && P.lock > was) { P.beep = (P.beep || 0) - dt; if (P.beep <= 0) { P.beep = .16 - P.lock * .08; Snd.lockBeep(760 + P.lock * 420); } }
   // guns: rounds bend slightly towards the lead point when the nose is nearly on
-  P.gunT -= dt; const fire = !P.jam && (c.gun || OPT.auto && Input.touch && P.heat < .8 && list.some(o => o.d < 1100 && o.a < .05 + o.e.T.r / o.d));
+  P.gunT -= dt; const fire = !P.jam && (c.gun || OPT.auto && Input.touch && P.heat < .8 && list.some(onTarget));
   if (fire) for (; P.gunT <= 0; P.gunT += .05) {
     const d = P.fwd.clone(); let best = .085; for (const o of list) if (o.d < 1700) { const t = o.d / 1500, l = o.e.pos.clone().addScaledVector(o.e.vel, t).addScaledVector(P.vel, -t).sub(P.pos).normalize(), a = Math.acos(clamp(l.dot(P.fwd), -1, 1)), lim = best + o.e.T.r / o.d; if (a < lim) { best = a; d.copy(P.fwd).lerp(l, .88).normalize(); } }
     d.x += rand(-.0035, .0035); d.y += rand(-.0035, .0035); d.z += rand(-.0035, .0035); P.side *= -1;
@@ -325,7 +328,7 @@ function toMenu() { G.paused = false; clearField(); if (!P.alive) resetPlayer();
 function keysHelp() { const t = Input.touch, k = t ? [['Thumb area', 'Drag to steer'], ['Speed lever', 'Slide up for faster, down for slower. It stays put'], ['Fire', 'Hold for guns. The ring shows heat'], ['Missile', 'Tap once the ring is full'], ['Boost', 'Hold for the afterburner'], ['Brake', 'Hold to slow down and turn tighter'], ['Flares', 'Fool a missile that is chasing you'], ['Target', 'Next raider']] : [['Mouse, arrows or WASD', 'Steer'], ['Left click or Space', 'Guns'], ['Right click or E', 'Missile, once locked.'], ['Shift', 'Afterburner'], ['Mouse wheel, or Z and X', 'Speed: slower and faster'], ['Q or B', 'Brake, for tighter turns'], ['F', 'Flares'], ['R', 'Next target'], ['V', 'Nose view'], ['P or Esc', 'Pause']]; $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
 function options() { keysHelp(); $('optT').textContent = G.paused ? 'Paused' : 'Controls and options'; $('optF').innerHTML = G.paused ? '<button class="go" id="p-go">Carry on</button><button class="ghost" id="p-again">Restart sortie</button><button class="ghost" id="p-quit">All sorties</button>' : '<button class="go" id="p-back">Done</button>'; if (G.paused) { $('p-go').onclick = resume; $('p-again').onclick = () => { G.paused = false; start(G.sortie); }; $('p-quit').onclick = toMenu; } else $('p-back').onclick = () => show('menu'); show('options'); $('optF').firstElementChild.focus({ preventScroll: true }); }
 function pause() { if (G.screen !== 'play' || G.over) return; G.paused = true; Snd.click(); options(); }
-function resume() { G.paused = false; Snd.click(); show('play'); last = performance.now(); }
+function resume() { Snd.init(); G.paused = false; Snd.click(); show('play'); HUD.resize(HUD.w, HUD.h); last = performance.now(); }
 function bindOptions() {
   for (const k in OPT) { const e = $('o-' + k); if (!e) continue; if (e.type === 'checkbox') e.checked = OPT[k]; else e.value = OPT[k]; e.onchange = () => { OPT[k] = e.type === 'checkbox' ? e.checked : e.value; store.set('options', OPT); apply(k); }; }
 }
@@ -344,7 +347,10 @@ async function boot(saved) {
     HUD.init(); Input.init($('stage')); await tickle(); await World.build(renderer, scene, bar); $('loadP').textContent = 'Building the clouds'; await tickle(); Post.init(renderer); Post.setQuality(OPT.quality === 'auto' ? (Input.touch ? 'medium' : 'high') : OPT.quality); Post.blur = OPT.blur && !CALM; bar(.88); await tickle();
     FX.init(fxScene); loadPurse(); my = Models.jet('kestrel', fxScene, true); my.kind = 'kestrel'; my.vap = my.tips.map(() => FX.trail({ w0: .22, w1: 1.7, life: .8, a: .42, step: 4, near: 4 })); my.vap.forEach(t => { t.keep = true; }); scene.add(my.g); setJet(PURSE.jet);
     const fit = () => { const w = $('stage').clientWidth || 1, h = $('stage').clientHeight || 1; HUD.resize(w, h); camera.aspect = w / h; Post.resize(w, h); }; fit(); new ResizeObserver(fit).observe($('stage'));
-    bindOptions(); layoutPad(); $('o-full').hidden = !document.fullscreenEnabled; $('o-full').onclick = fullScreen; document.addEventListener('fullscreenchange', () => { $('o-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; }); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    if (!navigator.vibrate) $('o-buzz').parentNode.remove(); bindOptions(); layoutPad();
+    $('o-full').hidden = !document.fullscreenEnabled || navigator.maxTouchPoints > 1 && /iPad|iPhone|Macintosh/.test(navigator.userAgent);      // there, steering down would leave full screen
+    $('o-full').onclick = fullScreen; document.addEventListener('fullscreenchange', () => { $('o-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; if (!document.fullscreenElement) pause(); }); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('pauseB').addEventListener('touchstart', e => { e.preventDefault(); pause(); }, { passive: false });      // a click never comes while another finger is down
+    $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (Snd.ctx) Snd.ctx.suspend().catch(() => {}); } else if (Snd.ctx) Snd.init(); });
     if (saved && saved.sortie >= 0 && saved.sortie < SORTIES.length) G.sortie = saved.sortie; relight(SORTIES[G.sortie].light); resetPlayer(); bar(1); await measureBeat(); show('menu'); Post.fadeIn(.8); last = performance.now(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('loadP').textContent = e.message || 'The game could not start.'; }
 }
