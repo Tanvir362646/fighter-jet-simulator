@@ -67,7 +67,8 @@ function nextWave() {
 }
 function relight(name) { const p = World.setLight(name); if (p) Post.setGrade(p); }
 async function start(i) {
-  if (G.busy) return; G.busy = true; Snd.init(); Snd.click(); Post.fadeOut(3); await wait(380);
+  if (G.busy) return; G.busy = true; try { if (!(history.state && history.state.fly)) history.pushState({ fly: 1 }, ''); } catch (_) {}      // so that Back pauses the flight instead of leaving
+  Snd.init(); Snd.click(); Post.fadeOut(3); await wait(380);
   G.sortie = i; G.flight = (G.flight || 0) + 1; HUD.radioT = HUD.toastT = 0; const S = SORTIES[i]; clearField(); relight(S.light); resetPlayer();
   Object.assign(G, { t: 0, slow: 1, score: 0, chain: 0, chainT: 0, wave: 0, down: 0, over: 0, won: false, taken: 0, closest: 0, gotCoins: 0, gotGems: 0, trailsLeft: 6, trailN: 0, lootT: 3 });
   if (S.guard) { const g = Models.ship('carrier'); G.carrier = { g, pos: new V3(120, 0, 700), T: { len: 300 } }; scene.add(g); }
@@ -118,7 +119,7 @@ function warnSmoke(dt, slowing) {
     if (level === 3 && Math.random() < dt * 26) FX.fire(at, P.vel.clone().multiplyScalar(.95), .30, 2.8, 1.1, .8);
   }
   if (level <= P.warned || !P.alive) return; P.warned = level;                                    // say it once per stage, not on every hit
-  if (level < 3) HUD.toast(level === 1 ? 'Light smoke from the engine' : 'Warning: heavy smoke', 2.2); if (level === 2) Snd.alarm();
+  if (level === 1) HUD.toast('Light smoke from the engine', 2.2); if (level === 2) Snd.alarm();                       // the second stage is told over the radio
   if (level === 2) HUD.radio('Magpie', 'You are trailing smoke, Kestrel One. Stay clear of their guns and your armour will recover.', 5);
 }
 // Body, nose, tail or either wingtip against the island height map.
@@ -331,6 +332,8 @@ function pause() { if (G.screen !== 'play' || G.over) return; G.paused = true; S
 function resume() { Snd.init(); G.paused = false; Snd.click(); show('play'); HUD.resize(HUD.w, HUD.h); last = performance.now(); }
 function bindOptions() {
   for (const k in OPT) { const e = $('o-' + k); if (!e) continue; if (e.type === 'checkbox') e.checked = OPT[k]; else e.value = OPT[k]; e.onchange = () => { OPT[k] = e.type === 'checkbox' ? e.checked : e.value; store.set('options', OPT); apply(k); }; }
+  // The phone draws a drop-down list its own way up, sideways to a turned game, so there a tap moves to the next choice instead.
+  for (const s of document.querySelectorAll('.opts select')) s.parentNode.addEventListener('click', e => { if (!TURNED.matches) return; e.preventDefault(); s.selectedIndex = (s.selectedIndex + 1) % s.options.length; s.onchange(); Snd.click(); });
 }
 function layoutPad() { document.body.classList.toggle('swap', !!OPT.swap); $('fire').style.setProperty('--k', { small: .85, large: 1.18 }[OPT.size] || 1); }
 async function fullScreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (Input.touch && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {}); } } catch (_) {} }
@@ -346,11 +349,11 @@ async function boot(saved) {
     scene = new THREE.Scene(); fxScene = new THREE.Scene(); scene.fog = fxScene.fog = new THREE.Fog(0xffffff, 1, 9000); camera = new THREE.PerspectiveCamera(60, 1, 1.5, 9400); scene.add(camera);
     HUD.init(); Input.init($('stage')); await tickle(); await World.build(renderer, scene, bar); $('loadP').textContent = 'Building the clouds'; await tickle(); Post.init(renderer); Post.setQuality(OPT.quality === 'auto' ? (Input.touch ? 'medium' : 'high') : OPT.quality); Post.blur = OPT.blur && !CALM; bar(.88); await tickle();
     FX.init(fxScene); loadPurse(); my = Models.jet('kestrel', fxScene, true); my.kind = 'kestrel'; my.vap = my.tips.map(() => FX.trail({ w0: .22, w1: 1.7, life: .8, a: .42, step: 4, near: 4 })); my.vap.forEach(t => { t.keep = true; }); scene.add(my.g); setJet(PURSE.jet);
-    const fit = () => { const w = $('stage').clientWidth || 1, h = $('stage').clientHeight || 1; HUD.resize(w, h); camera.aspect = w / h; Post.resize(w, h); }; fit(); new ResizeObserver(fit).observe($('stage'));
+    const fit = () => { const w = $('stage').clientWidth || 1, h = $('stage').clientHeight || 1; HUD.resize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); Post.resize(w, h); }; fit(); new ResizeObserver(fit).observe($('stage'));
     if (!navigator.vibrate) $('o-buzz').parentNode.remove(); bindOptions(); layoutPad();
     $('o-full').hidden = !document.fullscreenEnabled || navigator.maxTouchPoints > 1 && /iPad|iPhone|Macintosh/.test(navigator.userAgent);      // there, steering down would leave full screen
     $('o-full').onclick = fullScreen; document.addEventListener('fullscreenchange', () => { $('o-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; if (!document.fullscreenElement) pause(); }); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('pauseB').addEventListener('touchstart', e => { e.preventDefault(); pause(); }, { passive: false });      // a click never comes while another finger is down
-    $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (Snd.ctx) Snd.ctx.suspend().catch(() => {}); } else if (Snd.ctx) Snd.init(); });
+    $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; addEventListener('popstate', () => { if (G.screen !== 'play') return; pause(); try { history.pushState({ fly: 1 }, ''); } catch (_) {} }); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (Snd.ctx) Snd.ctx.suspend().catch(() => {}); } else if (Snd.ctx) Snd.init(); });
     if (saved && saved.sortie >= 0 && saved.sortie < SORTIES.length) G.sortie = saved.sortie; relight(SORTIES[G.sortie].light); resetPlayer(); bar(1); await measureBeat(); show('menu'); Post.fadeIn(.8); last = performance.now(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('loadP').textContent = e.message || 'The game could not start.'; }
 }

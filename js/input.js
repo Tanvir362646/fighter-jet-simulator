@@ -3,7 +3,9 @@
 
 // A phone held upright shows the game turned a quarter clockwise (style.css does the turning), so it is always horizontal.
 // Browsers still report fingers and boxes in upright coordinates; these two give them as the game sees them.
-const TURNED = matchMedia('(pointer:coarse) and (orientation:portrait)');
+// In a split screen the window can be upright while the device is sideways; then there is nothing to turn.
+const TURNED = { mq: matchMedia('(pointer:coarse) and (orientation:portrait)'), get matches() { return this.mq.matches && !document.documentElement.classList.contains('flat'); } };
+function lieFlat() { const was = TURNED.matches; document.documentElement.classList.toggle('flat', /^landscape/.test(screen.orientation && screen.orientation.type || '')); if (was !== TURNED.matches) Input.release(); }
 const spot = e => TURNED.matches ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
 const boxOf = el => { const r = el.getBoundingClientRect(); return TURNED.matches ? { left: r.top, right: r.bottom, top: innerWidth - r.right, bottom: innerWidth - r.left, width: r.height, height: r.width } : r; };
 const Input = {
@@ -31,7 +33,8 @@ const Input = {
     const drop = e => { if (this.lever === e.pointerId) { this.lever = null; lever.classList.remove('on'); } }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) lever.addEventListener(t, drop);
     document.querySelectorAll('[data-tb]').forEach(b => { const k = b.dataset.tb, off = () => { this.tb[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { e.preventDefault(); this.tb[k] = true; this.once.add('t-' + k); b.classList.add('on'); buzz(10); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(t, off); });
     document.getElementById('pad').addEventListener('touchstart', e => e.preventDefault(), { passive: false });      // keeps the iPhone text magnifier away from a tap-and-hold
-    TURNED.addEventListener('change', () => this.release());                 // the finger is somewhere else once the screen turns
+    lieFlat(); TURNED.mq.addEventListener('change', () => { this.release(); lieFlat(); });      // the finger is somewhere else once the screen turns
+    if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', lieFlat); addEventListener('resize', lieFlat);
     if (coarse) mark(true); addEventListener('touchstart', () => mark(true), { passive: true });
   },
   dropStick() { this.stick = null; if (this.knob) { this.knob.style.cssText = ''; this.knob.firstElementChild.style.transform = ''; } },
