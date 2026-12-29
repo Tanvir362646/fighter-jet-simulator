@@ -43,6 +43,7 @@ const HUD = {
         if (sel) { g.fillStyle = cream; g.textAlign = 'center'; g.font = '600 13px "Saira Semi Condensed",Arial'; g.fillText((dist / 1000).toFixed(1) + ' km', x - ax * 27, y - ay * 23); }
       }
     }
+    for (const l of G.loot) { const p = this.project(l.pos, cam); if (p.behind || l.pos.distanceTo(P.pos) < 260) continue; g.fillStyle = l.kind === 'gem' ? '#7fe6ff' : '#ffc94d'; g.beginPath(); g.arc(p.x, p.y, l.kind === 'gem' ? 4.5 : 3, 0, TAU); g.fill(); }
     // incoming missiles
     let close = 1e9; for (const m of G.missiles) if (!m.mine && m.target === P) { const dist = m.p.distanceTo(P.pos); close = Math.min(close, dist); const p = this.project(m.p, cam); let ax = p.x - cx, ay = p.y - cy; if (p.behind) { ax = -ax; ay = Math.abs(ay) + 40; } const a = Math.atan2(ay, ax), R = Math.min(w, h) * .23; line(red, 5, () => g.arc(cx, cy, R, a - .16, a + .16)); }
     const warn = P.pull > 1 ? (P.rock ? 'Mountain! Pull up' : 'Pull up') : close < 1e8 ? (w < 620 ? 'Missile! Flares' : 'Missile! Break or drop flares') : P.pull ? 'Pull up' : P.hp < 25 ? 'Armour critical' : ''; if (warn) {                                     // a caution light: solid red plate, blinking
@@ -57,6 +58,7 @@ const HUD = {
     for (const i of World.islands) { const [x, y, l] = at(i); const s = i.t.size / R * r; if (l > r + s) continue; g.save(); g.translate(x, y); g.rotate(-a); g.drawImage(this.chart(i.t), -s / 2, -s / 2, s, s); g.restore(); }
     g.strokeStyle = 'rgba(248,241,226,.22)'; g.lineWidth = 1; for (const k of [.36, .72]) { g.beginPath(); g.arc(r, r, r * k, 0, TAU); g.stroke(); } g.beginPath(); g.moveTo(r, r); g.lineTo(r - r * .7, 0); g.moveTo(r, r); g.lineTo(r + r * .7, 0); g.stroke();
     const dot = (p, c, z, sq) => { let [x, y, l] = at(p); if (l > r - 6) { const k = (r - 6) / l; x = r + (x - r) * k; y = r + (y - r) * k; } g.fillStyle = c; g.beginPath(); if (sq) g.rect(x - z, y - z, z * 2, z * 2); else g.arc(x, y, z, 0, TAU); g.fill(); };
+    for (const l of G.loot) dot(l.pos, l.kind === 'gem' ? '#7fe6ff' : '#ffc94d', l.kind === 'gem' ? 3 : 1.8);
     if (G.carrier) dot(G.carrier.pos, '#a8dfe6', 4, true);
     for (const e of G.enemies) if (!e.dead) { if (e === P.target) dot(e.pos, '#f8f1e2', 6, e.T.big); dot(e.pos, e.goal ? '#ff5a3c' : '#f1c98a', 3.8, e.T.big); }
     for (const m of G.missiles) if (!m.mine && (G.t * 8 | 0) % 2) dot(m.p, '#fff', 2.4);
@@ -65,9 +67,9 @@ const HUD = {
   chart(t) { if (!t.chart) { const n = 48, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = t.at((i / n - .5) * t.size, (j / n - .5) * t.size), k = (j * n + i) * 4; im.data[k] = 150; im.data[k + 1] = 178; im.data[k + 2] = 150; im.data[k + 3] = h > 0 ? 90 + clamp(h / 400, 0, 1) * 130 : 0; } g.putImageData(im, 0, 0); t.chart = c; } return t.chart; },
 
   panels(G, P) {
-    this.text('score', G.score.toLocaleString()); this.text('chain', G.chain > 1 ? `Chain ×${G.mult().toFixed(2).replace(/0$/, '')}` : ''); this.text('objN', G.objective());
+    this.text('score', G.score.toLocaleString()); this.text('chain', G.chain > 1 ? `×${G.mult().toFixed(2).replace(/0$/, '')}` : ''); this.text('objN', G.objective()); this.text('gotC', G.gotCoins); this.text('gotG', G.gotGems);
     this.scale('hp', P.hp / 100); $('hp').classList.toggle('low', P.hp < 35); this.scale('heat', P.heat); $('heat').classList.toggle('hot', P.jam); this.scale('ab', P.ab);
-    [...$('msl').children].forEach((e, i) => { const f = Math.round(clamp(1 - P.rack[i] / RELOAD, 0, 1) * 20) * 5 + '%'; if (e.f !== f) { e.f = f; e.style.setProperty('--f', f); e.style.opacity = f === '100%' ? 1 : .6; } }); [...$('flr').children].forEach((e, i) => e.classList.toggle('on', i < Math.floor(P.flares)));
+    [...$('msl').children].forEach((e, i) => { const f = Math.round(clamp(1 - P.rack[i] / reloadTime(), 0, 1) * 20) * 5 + '%'; if (e.f !== f) { e.f = f; e.style.setProperty('--f', f); e.style.opacity = f === '100%' ? 1 : .6; } }); [...$('flr').children].forEach((e, i) => e.classList.toggle('on', i < Math.floor(P.flares)));
     const b = $('goalBar'); b.hidden = !G.carrier; if (G.carrier) $('goalBar').firstElementChild.style.transform = `scaleX(${clamp(G.closest, 0, 1).toFixed(3)})`;
   }
 };

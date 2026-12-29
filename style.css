@@ -43,6 +43,18 @@ body:not([data-screen=menu]) #menu,body:not([data-screen=play]) #hud,body:not([d
 
 #load{position:absolute;inset:0;display:grid;align-content:center;justify-items:start;gap:16px;padding:8vw;background:linear-gradient(#0b313b 0 62%,#e8452a 62% 63.2%,#0e3d49 63.2%)}#load .bar{width:min(420px,100%)}#load u{transform:scaleX(0)}#load p{max-width:46ch}
 
+/* coins, diamonds and the hangar */
+.coin,.gem{display:inline-block;flex:none;width:.8em;height:.8em;margin-right:.35em}.coin{border-radius:50%;background:radial-gradient(circle,#ffe08a 0 38%,#e9a21f 42%)}.gem{transform:rotate(45deg) scale(.82);background:linear-gradient(135deg,#d2f7ff,#2fb9e6 60%)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#purse{display:flex;align-items:center;gap:18px;width:100%;padding:8px 14px;background:rgba(248,241,226,.13);font-variant-numeric:tabular-nums}#purse:hover{background:rgba(248,241,226,.22)}#purse em{margin-left:auto;font-style:normal;color:var(--sand)}
+#hPurse{display:flex;gap:24px;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}#hangar h3{margin:4px 0 0;font-size:19px;line-height:1.2}#hangar ul{list-style:none;margin:0;padding:0}
+#hangar li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid rgba(248,241,226,.18)}#hangar small{display:block;font-size:14px;color:#d5dfdb}#hangar li button{flex:none;width:92px;padding:10px 6px;background:var(--cream);color:var(--deep)}#hangar li button:disabled{background:rgba(248,241,226,.13);color:#d5dfdb;cursor:default}
+#hangar li.seen>div:first-child>b{color:var(--sand)}#hangar li .two{display:grid;gap:6px;flex:none}#hangar li button.ghost{background:rgba(248,241,226,.13);color:var(--cream)}.sts{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px;margin-top:6px}.st{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:6px}.st .bar{height:6px}
+#hangar li>div:first-child{flex:1}
+#msl.many{gap:1px!important}
+.lv{display:flex;gap:4px;margin-top:6px}.lv i{width:26px;height:6px;background:rgba(248,241,226,.22)}.lv i.on{background:var(--sand)}.sw{display:flex;align-items:center;gap:12px}.sw i{width:34px;height:34px}.how{font-size:15px;color:#d5dfdb}
+#got{display:flex;align-items:center;justify-content:flex-end;white-space:nowrap}#got .gem{margin-left:10px}#chain{margin-right:auto;padding-right:10px}
+
 /* in flight */
 #hud{position:absolute;inset:0;pointer-events:none;padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));font-variant-numeric:tabular-nums}
 .plate{background:rgba(9,40,49,.74);padding:9px 14px;font-size:15px;line-height:1.25}

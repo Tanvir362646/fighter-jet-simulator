@@ -27,6 +27,8 @@ const Snd = {
   tick2() { this.tone('square', 1500, 1200, .03, .05); }, lockBeep(f) { this.tone('square', f, f, .055, .045); },
   locked() { this.tone('square', 1320, 1320, .16, .06); this.tone('square', 1760, 1760, .16, .05, .08); }, warn(hi) { this.tone('sawtooth', hi ? 1050 : 780, hi ? 1050 : 780, .09, .085); },
   pull(near) { this.tone('square', near ? 520 : 400, near ? 980 : 640, .24, near ? .11 : .06); },
+  coin() { this.tone('triangle', 1180, 1180, .07, .10); this.tone('triangle', 1760, 1760, .16, .09, .06); },
+  gem() { [1320, 1760, 2210, 2640].forEach((f, i) => this.tone('sine', f, f, .24, .08, i * .06)); },
   alarm() { for (let i = 0; i < 3; i++) this.tone('square', 640, 470, .13, .075, i * .17); },
   flare() { for (let i = 0; i < 4; i++) this.hush('highpass', 2600, 1100, .6, .3, .22, i * .07); }, deny() { this.tone('square', 190, 150, .12, .08); }, click() { this.tone('triangle', 620, 420, .06, .13); },
   splash() { this.hush('lowpass', 1300, 300, .5, .5, .5); }, radio() { this.hush('bandpass', 2300, 1900, 3, .07, .13); this.tone('square', 1900, 1900, .03, .02, .05); },

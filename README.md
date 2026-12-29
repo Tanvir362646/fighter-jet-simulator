@@ -6,6 +6,8 @@ A 3D fighter jet game that runs in the browser. Created by Tanvir Rahman.
 
 Fly five sorties and an endless patrol over limestone sea stacks. Dogfight raiders, sink ships, stop bombers and face an ace pilot.
 
+Collect coins and diamonds as you play, then spend them in the hangar on four more jets, upgrades and paint. They are earned in the game only and saved in your browser.
+
 ## Controls
 
 | Control | Action |

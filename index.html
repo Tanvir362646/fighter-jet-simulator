@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Fighter jet simulator</title>
-<meta name="claude:search" content="A 3D fighter jet simulator game played in the browser. Fly five sorties and an endless patrol over limestone sea stacks: dogfight raiders, sink ships, stop bombers and beat an ace. Guns, lock-on missiles, flares and afterburner, with keyboard, mouse, touch or gamepad. Realistic look with volumetric clouds, eroded islands, rolling sea, motion blur and HDR light. Also called an air combat, dogfight, flight or plane shooter game, in the style of arcade jet games.">
+<meta name="claude:search" content="A 3D fighter jet simulator game played in the browser. Fly five sorties and an endless patrol over limestone sea stacks: dogfight raiders, sink ships, stop bombers and beat an ace. Guns, lock-on missiles, flares and afterburner. Collect coins and diamonds to buy new jets, upgrades and paint, with keyboard, mouse, touch or gamepad. Realistic look with volumetric clouds, eroded islands, rolling sea, motion blur and HDR light. Also called an air combat, dogfight, flight or plane shooter game, in the style of arcade jet games.">
 <meta name="author" content="Tanvir Rahman">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
 
   <div id="hud">
     <section id="obj" class="plate"><b id="objT"></b><span id="objN"></span><i class="bar" id="goalBar" hidden><u></u></i></section>
-    <section id="pts" class="plate"><b id="score">0</b><span id="chain"></span></section>
+    <section id="pts" class="plate"><b id="score">0</b><span id="got"><span id="chain"></span><i class="coin" aria-hidden="true"></i><span id="gotC">0</span><i class="gem" aria-hidden="true"></i><span id="gotG">0</span></span></section>
     <section id="left"><canvas id="radar" aria-hidden="true"></canvas><div class="plate arm"><span>Armour</span><i class="bar"><u id="hp"></u></i></div></section>
     <section id="arms" class="plate">
       <div><span>Missiles</span><p id="msl"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
@@ -35,7 +35,7 @@
   </div>
 
   <main id="menu" class="sheet">
-    <header><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p>Raiders are crossing the strait. Take the jet out over the sea stacks and send them home.</p></header>
+    <header><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p>Raiders are crossing the strait. Take the jet out over the sea stacks and send them home.</p><button id="purse"></button></header>
     <div id="list" role="radiogroup" aria-label="Choose a sortie"></div>
     <div id="brief"></div>
     <footer><button id="fly" class="go">Fly this sortie</button><button id="optB" class="ghost">Controls and options</button></footer>
@@ -55,6 +55,16 @@
     <footer id="optF"></footer>
   </section>
 
+  <section id="hangar" class="sheet" hidden>
+    <h2>Hangar</h2>
+    <p id="hPurse"></p>
+    <h3>Jets</h3><ul id="jets"></ul>
+    <h3>Upgrades for every jet</h3><ul id="ups"></ul>
+    <h3>Paint</h3><ul id="paints"></ul>
+    <p class="how">Fly through floating coins and diamonds, shoot down raiders and win sorties. Each new pair of wings earns a diamond.</p>
+    <footer><button class="go" id="h-back">Done</button></footer>
+  </section>
+
   <section id="result" class="sheet" hidden><h2 id="resT"></h2><p id="resP"></p><div id="wings" aria-live="polite"></div><dl id="stats"></dl><footer id="resF"></footer></section>
 
   <section id="load"><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p id="loadP">Getting the jet ready</p><i class="bar"><u id="loadB"></u></i></section>
@@ -68,6 +78,8 @@
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/jets.js"></script>
+<script src="js/hangar.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
