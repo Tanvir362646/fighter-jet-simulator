@@ -13,8 +13,8 @@ const HUD = {
 
   draw(dt, G, P, cam) {
     const g = this.g, { w, h, d } = this; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
-    this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('on'); if (!this.held) this.radioT -= dt; if (this.radioT <= 0) $('radio').classList.remove('on');
-    if (G.screen !== 'play' || !P.alive) { if (this.held) { this.held = false; $('radio').style.visibility = ''; } return; }
+    this.toastT -= dt; if (this.toastT <= 0) $('toast').classList.remove('on'); this.radioT -= dt; if (this.radioT <= 0) $('radio').classList.remove('on');
+    if (G.screen !== 'play' || !P.alive) return;
     const cream = '#fff8ea', red = '#ff5a3c', sand = '#ffd694', cx = w / 2, cy = h / 2;
     g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = 'rgba(4,22,28,.85)'; g.shadowBlur = 3 * d; g.font = '600 14px "Saira Semi Condensed",Arial'; g.textBaseline = 'middle';
     const line = (c, lw, f) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); f(); g.stroke(); };
@@ -22,7 +22,7 @@ const HUD = {
     const s = this.project(this.v.copy(P.pos).addScaledVector(P.fwd, 900), cam), k = Math.min(w, h) < 560 ? .72 : 1;
     line(cream, 2, () => { g.arc(s.x, s.y, 19 * k, 0, TAU); for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { g.moveTo(s.x + a * 19 * k, s.y + b * 19 * k); g.lineTo(s.x + a * 30 * k, s.y + b * 30 * k); } }); g.fillStyle = cream; g.beginPath(); g.arc(s.x, s.y, 2, 0, TAU); g.fill();
     if (this.hits > 0) { this.hits -= dt; line(red, 2.5, () => { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(s.x + a * 8, s.y + b * 8); g.lineTo(s.x + a * 15, s.y + b * 15); } }); }
-    const ty = w < 620 && !(Input.touch && h <= 560 && w > h) ? (w < 340 ? 134 : 104) : 32; g.fillStyle = cream; g.font = '700 24px "Saira Semi Condensed",Arial'; g.textAlign = 'right'; g.fillText(Math.round(P.speed * 1.944), cx - 22, ty); g.textAlign = 'left'; g.fillText((Math.round(P.pos.y * 3.28 / 10) * 10).toLocaleString(), cx + 22, ty); g.font = '600 14px "Saira Semi Condensed",Arial'; g.textAlign = 'right'; g.fillText('knots', cx - 22, ty + 21); g.textAlign = 'left'; g.fillText('feet', cx + 22, ty + 21);
+    const ty = w < 620 && !Input.touch ? 104 : 32; g.fillStyle = cream; g.font = '700 24px "Saira Semi Condensed",Arial'; g.textAlign = 'right'; g.fillText(Math.round(P.speed * 1.944), cx - 22, ty); g.textAlign = 'left'; g.fillText((Math.round(P.pos.y * 3.28 / 10) * 10).toLocaleString(), cx + 22, ty); g.font = '600 14px "Saira Semi Condensed",Arial'; g.textAlign = 'right'; g.fillText('knots', cx - 22, ty + 21); g.textAlign = 'left'; g.fillText('feet', cx + 22, ty + 21);
     if (Input.src === 'mouse') { const m = Math.min(w, h) * .44; line('rgba(255,248,234,.8)', 1.6, () => { const x = cx + Input.mx * m, y = cy + Input.my * m; g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); }); }
     // targets
     for (const e of G.enemies) {
@@ -47,9 +47,8 @@ const HUD = {
     // incoming missiles
     let close = 1e9; for (const m of G.missiles) if (!m.mine && m.target === P) { const dist = m.p.distanceTo(P.pos); close = Math.min(close, dist); const p = this.project(m.p, cam); let ax = p.x - cx, ay = p.y - cy; if (p.behind) { ax = -ax; ay = Math.abs(ay) + 40; } const a = Math.atan2(ay, ax), R = Math.min(w, h) * .23; line(red, 5, () => g.arc(cx, cy, R, a - .16, a + .16)); }
     const warn = P.pull > 1 ? (P.rock ? 'Mountain! Pull up' : 'Pull up') : close < 1e8 ? (w < 760 ? 'Missile! Flares' : 'Missile! Break or drop flares') : P.pull ? 'Pull up' : P.hp < 25 ? 'Armour critical' : ''; if (warn) {                                     // a caution light: solid red plate, blinking
-      const upright = Input.touch && w < 620 && h > w, L = $('left'), y = upright ? ty + 56 : w < 620 ? cy + Math.min(w, h) * .34 : h <= 560 ? cy + h * .27 : ty + 56; g.textAlign = 'center'; g.font = '700 19px "Saira Semi Condensed",Arial'; const tw = g.measureText(warn).width + 30, x = upright ? Math.max(cx, L.offsetLeft + L.offsetWidth + 8 + tw / 2) : cx;      // upright phones: beside the radar, clear of thumbs and sight
+      const thumbs = Input.touch && h <= 560, y = h <= 560 && (thumbs || w >= 620) ? cy + h * .27 : w < 620 ? cy + Math.min(w, h) * .34 : ty + 56; g.textAlign = 'center'; g.font = '700 19px "Saira Semi Condensed",Arial'; const tw = g.measureText(warn).width + 30; let x = cx; if (thumbs) { const b = boxOf($('t-brake')); x = OPT.swap ? Math.max(cx, b.right + 8 + tw / 2) : Math.min(cx, b.left - 8 - tw / 2); }      // on phones, never under the buttons
       g.shadowBlur = 0; g.globalAlpha = (G.t * 4 | 0) % 3 ? 1 : .45; g.fillStyle = '#bf2d16'; g.fillRect(x - tw / 2, y - 16, tw, 32); g.fillStyle = cream; g.fillText(warn, x, y + 1); g.globalAlpha = 1; }
-    const held = !!warn && Input.touch && w < 620 && h > w; if (this.held !== held) { this.held = held; $('radio').style.visibility = held ? 'hidden' : ''; }      // on upright phones a warning takes the radio line's place, and the line waits
     P.threat = close; this.radar(G, P);
   },
 

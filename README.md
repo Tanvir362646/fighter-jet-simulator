@@ -23,7 +23,7 @@ Collect coins and diamonds as you play, then spend them in the hangar on four mo
 | V | Nose view |
 | P or Esc | Pause and options |
 
-On phones and tablets you get a thumb stick, a speed lever and buttons for Fire, Missile, Boost, Brake, Flares and Target. Button size, left-handed layout, automatic guns and vibration are in the options. Gamepads are supported.
+On phones and tablets the game is always horizontal, so hold the device sideways. You get a thumb stick, a speed lever and buttons for Fire, Missile, Boost, Brake, Flares and Target. Button size, left-handed layout, automatic guns and vibration are in the options. Gamepads are supported.
 
 ## Graphics
 

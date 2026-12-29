@@ -269,7 +269,7 @@ function flyCamera(dt) {
   } else {
     view(false); const lead = damp(6.2, dt);
     if (OPT.flight === 'full') qa.copy(P.q); else qa.setFromEuler(ea.set(P.pitch, P.yaw, P.bank * .30, 'YXZ')); if (P.alive) cam.q.slerp(qa, lead);
-    const wide = clamp(innerHeight / innerWidth, 1, 1.7), fov = (60 + (CALM ? 0 : P.boost * 13) + clamp((P.speed - 190) / 40, -3, 4)) * (.86 + .14 * wide); cam.fov += (fov - cam.fov) * damp(5, dt); camera.fov = cam.fov;
+    const wide = clamp(HUD.h / HUD.w, 1, 1.7), fov = (60 + (CALM ? 0 : P.boost * 13) + clamp((P.speed - 190) / 40, -3, 4)) * (.86 + .14 * wide); cam.fov += (fov - cam.fov) * damp(5, dt); camera.fov = cam.fov;
     if (P.alive) { if (cam.view) { camera.position.copy(P.pos).addScaledVector(P.fwd, 9); camera.quaternion.copy(P.q); } else { const back = 1 + (wide - 1) * .55; T1.set(0, 5.9 * back, 24.5 * back + P.boost * 3).applyQuaternion(cam.q); camera.position.copy(P.pos).add(T1); camera.quaternion.copy(cam.q); T2.set(-.035, 0, 0); qa.setFromEuler(ea.set(-.055, 0, 0)); camera.quaternion.multiply(qa); } }
     else { camera.position.addScaledVector(P.vel, dt * .12); camera.position.y += dt * 9; T1.copy(P.pos); ma.lookAt(camera.position, T1, UP); qa.setFromRotationMatrix(ma); camera.quaternion.slerp(qa, damp(3, dt)); }
     FX.shake = Math.max(0, FX.shake - dt * 2.1); const s = (CALM ? 0 : FX.shake * FX.shake * .9 + P.boost * .055) * (P.alive ? 1 : .4); camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); camera.position.y = Math.max(camera.position.y, 5, World.ground(camera.position.x, camera.position.z) + 4);
