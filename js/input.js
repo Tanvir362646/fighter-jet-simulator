@@ -3,12 +3,14 @@
 const Input = {
   keys: new Set(), once: new Set(), mx: 0, my: 0, gun: false, src: 'keys', touch: false, stick: null, tb: {}, thr: .5, lever: null, sx: 0, sy: 0, padPrev: [],
   init(stage) {
-    const game = () => document.body.dataset.screen === 'play';
+    const game = () => document.body.dataset.screen === 'play', coarse = matchMedia('(pointer:coarse)').matches;
+    // Phone layout follows the fingers: a touchscreen laptop goes back to its own layout when the mouse moves.
+    const mark = on => { if (this.touch === on) return; this.touch = on; document.body.classList.toggle('touch', on); if (HUD.w) HUD.resize(HUD.w, HUD.h); };
     addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (game() && /^(Space|Arrow|Tab|Key|Shift|Enter)/.test(e.code) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault(); if (!e.repeat) this.once.add(e.code); this.keys.add(e.code); if (/^(Arrow|KeyW|KeyA|KeyS|KeyD)/.test(e.code)) this.src = 'keys'; });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.release());
     stage.addEventListener('contextmenu', e => e.preventDefault());
-    stage.addEventListener('wheel', e => { if (!game() || e.ctrlKey) return; e.preventDefault(); this.thr = clamp(this.thr - Math.sign(e.deltaY) * .08, 0, 1); }, { passive: false });
-    stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = stage.getBoundingClientRect(), k = Math.min(r.width, r.height) * .44; this.mx = clamp((e.clientX - r.left - r.width / 2) / k, -1, 1); this.my = clamp((e.clientY - r.top - r.height / 2) / k, -1, 1); if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) this.src = 'mouse'; });
+    stage.addEventListener('wheel', e => { if (!game() || e.ctrlKey) return; e.preventDefault(); const m = e.deltaMode, px = e.deltaY * (m === 1 ? 33 : m === 2 ? 400 : 1); this.thr = clamp(this.thr - clamp(px, -100, 100) * .0008, 0, 1); }, { passive: false });
+    stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = stage.getBoundingClientRect(), k = Math.min(r.width, r.height) * .44; this.mx = clamp((e.clientX - r.left - r.width / 2) / k, -1, 1); this.my = clamp((e.clientY - r.top - r.height / 2) / k, -1, 1); if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) { this.src = 'mouse'; if (!coarse) mark(false); } });
     stage.addEventListener('pointerleave', () => { this.mx = this.my = 0; });
     stage.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || !game()) return; if (e.button === 0) this.gun = true; if (e.button === 2) this.once.add('fire2'); });
     addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button === 0) this.gun = false; });
@@ -22,7 +24,8 @@ const Input = {
     lever.addEventListener('pointermove', e => { if (this.lever === e.pointerId) slide(e); });
     const drop = e => { if (this.lever === e.pointerId) { this.lever = null; lever.classList.remove('on'); } }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) lever.addEventListener(t, drop);
     document.querySelectorAll('[data-tb]').forEach(b => { const k = b.dataset.tb, off = () => { this.tb[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { e.preventDefault(); this.tb[k] = true; this.once.add('t-' + k); b.classList.add('on'); buzz(10); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(t, off); });
-    const mark = () => { this.touch = true; document.body.classList.add('touch'); }; if (matchMedia('(pointer:coarse)').matches) mark(); addEventListener('touchstart', mark, { once: true, passive: true });
+    document.getElementById('pad').addEventListener('touchstart', e => e.preventDefault(), { passive: false });      // keeps the iPhone text magnifier away from a tap-and-hold
+    if (coarse) mark(true); addEventListener('touchstart', () => mark(true), { passive: true });
   },
   dropStick() { this.stick = null; if (this.knob) { this.knob.style.cssText = ''; this.knob.firstElementChild.style.transform = ''; } },
   release() {                                   // let go of everything: a finger lifted on another screen is never reported here
@@ -37,7 +40,7 @@ const Input = {
     const kx = (this.held('ArrowRight', 'KeyD') ? 1 : 0) - (this.held('ArrowLeft', 'KeyA') ? 1 : 0), ky = (this.held('ArrowUp', 'KeyW') ? 1 : 0) - (this.held('ArrowDown', 'KeyS') ? 1 : 0);
     if (kx || ky || this.src === 'keys') { x = kx; y = ky; } else if (this.src === 'mouse') { x = curve(this.mx); y = -curve(this.my); } else if (this.src === 'touch') { x = curve(this.stick?.dx || 0); y = -curve(this.stick?.dy || 0); } else if (pad) { x = curve(pad.axes[0]); y = -curve(pad.axes[1]); }
     if (opt.invert) y = -y;
-    const step = (this.held('KeyX', 'Equal', 'NumpadAdd') || pb(12) ? 1 : 0) - (this.held('KeyZ', 'Minus', 'NumpadSubtract') || pb(13) ? 1 : 0); if (step) this.thr = clamp(this.thr + step * dt * .8, 0, 1);
+    const step = (this.held('KeyX', 'Equal', 'NumpadAdd') || pb(12) ? 1 : 0) - (this.held('KeyZ', 'Minus', 'NumpadSubtract') || pb(13) ? 1 : 0); if (step && G.screen === 'play') this.thr = clamp(this.thr + step * dt * .8, 0, 1);
     const o = { x, y, thr: this.thr, gun: this.gun || this.held('Space') || this.tb.gun || pb(7), boost: this.held('ShiftLeft', 'ShiftRight') || this.tb.boost || pb(5), brake: this.held('KeyQ', 'KeyB') || this.tb.brake || pb(4) || pb(6),
       missile: this.hit('KeyE', 'Enter', 'fire2', 't-missile') | pn(0), flare: this.hit('KeyF', 't-flare') | pn(1), next: this.hit('KeyR', 'Tab', 't-next') | pn(3), view: this.hit('KeyV', 't-view') | pn(2), pause: this.hit('KeyP', 'Escape') | pn(9) };
     this.once.clear(); return o;
