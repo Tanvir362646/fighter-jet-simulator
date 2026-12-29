@@ -16,13 +16,14 @@ Collect coins and diamonds as you play, then spend them in the hangar on four mo
 | Left click or Space | Guns |
 | Right click or E | Missile, once locked |
 | Shift | Afterburner |
-| Q | Air brake |
+| Mouse wheel, or Z and X | Speed: slower and faster |
+| Q or B | Brake |
 | F | Flares |
 | R | Next target |
 | V | Nose view |
 | P or Esc | Pause and options |
 
-Touch controls appear on phones and tablets. Gamepads are supported.
+On phones and tablets you get a thumb stick, a speed lever and buttons for Fire, Missile, Boost, Brake, Flares and Target. Button size, left-handed layout, automatic guns and vibration are in the options. Gamepads are supported.
 
 ## Graphics
 

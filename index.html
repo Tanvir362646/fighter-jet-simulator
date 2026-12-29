@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body data-screen="load">
 <div id="stage">
@@ -24,13 +24,23 @@
       <div><span>Flares</span><p id="flr"><i></i><i></i><i></i></p></div>
       <div><span>Gun heat</span><i class="bar"><u id="heat"></u></i></div>
       <div><span>Afterburner</span><i class="bar"><u id="ab"></u></i></div>
+      <div><span>Speed</span><i class="bar mid"><u id="thr"></u></i></div>
     </section>
     <p id="radio" role="status"></p>
     <p id="toast"></p>
     <button id="pauseB" class="plate" aria-label="Pause"><svg viewBox="0 0 20 20" width="20" height="20"><path fill="currentColor" d="M5 3h4v14H5zM11 3h4v14h-4z"/></svg></button>
     <div id="pad">
       <div id="stick"><div id="knob"><i></i></div></div>
-      <button data-tb="gun" class="tb g">Gun</button><button data-tb="missile" class="tb m">Missile</button><button data-tb="boost" class="tb b">Boost</button><button data-tb="flare" class="tb f">Flares</button><button data-tb="next" class="tb n">Target</button>
+      <div id="lever" role="slider" aria-label="Speed" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><u></u><i></i><span>Speed</span></div>
+      <button data-tb="view" id="t-view" aria-label="Change view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2.5 12 2.5 12S6 19 12 19s9.500-7 9.500-7S18 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg></button>
+      <div id="fire">
+        <button data-tb="gun" id="t-gun" class="tb g"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM12 9.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z"/></svg>Fire</button>
+        <button data-tb="missile" id="t-msl" class="tb m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c2 2 3 4.500 3 7v7l4 4v3l-5-2h-4l-5 2v-3l4-4V8c0-2.500 1-5 3-7z"/></svg>Missile<b>8</b></button>
+        <button data-tb="boost" id="t-boost" class="tb b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 11h5l-5 9 8-6 8 6-5-9h5z"/></svg>Boost</button>
+        <button data-tb="brake" id="t-brake" class="tb k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM12 21l-8-9h16z"/></svg>Brake</button>
+        <button data-tb="flare" id="t-flare" class="tb f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.800 6.200L20 6l-3.800 5L22 14l-6.500.500L16 21l-4-5-4 5 .500-6.500L2 14l5.800-3L4 6l6.200 2.200z"/></svg>Flares<b>3</b></button>
+        <button data-tb="next" id="t-next" class="tb n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h6v2H5v4H3zM15 3h6v6h-2V5h-4zM3 15h2v4h4v2H3zM19 15h2v6h-6v-2h4z"/></svg>Target</button>
+      </div>
     </div>
   </div>
 
@@ -47,6 +57,11 @@
     <div class="opts">
       <label>Flight style<select id="o-flight"><option value="assist">Assisted: jet levels itself</option><option value="full">Full roll: loops and rolls</option></select></label>
       <label>Picture quality<select id="o-quality"><option value="auto">Automatic</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+      <label class="tonly">Button size<select id="o-size"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></label>
+      <label class="ck tonly"><input type="checkbox" id="o-auto">Fire guns by themselves when on target</label>
+      <label class="ck tonly"><input type="checkbox" id="o-swap">Left-handed: swap sides</label>
+      <label class="ck tonly"><input type="checkbox" id="o-buzz" checked>Vibration</label>
+      <button id="o-full" class="ghost">Full screen</button>
       <label class="ck"><input type="checkbox" id="o-invert">Invert climb and dive</label>
       <label class="ck"><input type="checkbox" id="o-blur" checked>Motion blur</label>
       <label class="ck"><input type="checkbox" id="o-sfx" checked>Sound effects</label>
@@ -70,16 +85,16 @@
   <section id="load"><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p id="loadP">Getting the jet ready</p><i class="bar"><u id="loadB"></u></i></section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script src="js/util.js?v=2"></script>
-<script src="js/world.js?v=2"></script>
-<script src="js/post.js?v=2"></script>
-<script src="js/models.js?v=2"></script>
-<script src="js/fx.js?v=2"></script>
-<script src="js/audio.js?v=2"></script>
-<script src="js/input.js?v=2"></script>
-<script src="js/hud.js?v=2"></script>
-<script src="js/jets.js?v=2"></script>
-<script src="js/hangar.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
+<script src="js/util.js?v=3"></script>
+<script src="js/world.js?v=3"></script>
+<script src="js/post.js?v=3"></script>
+<script src="js/models.js?v=3"></script>
+<script src="js/fx.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/input.js?v=3"></script>
+<script src="js/hud.js?v=3"></script>
+<script src="js/jets.js?v=3"></script>
+<script src="js/hangar.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
 </body>
 </html>

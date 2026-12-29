@@ -25,7 +25,7 @@ const SORTIES = [
 const G = { screen: 'load', t: 0, slow: 1, enemies: [], missiles: [], bullets: [], flares: [], loot: [], fields: [], score: 0, chain: 0, chainT: 0, sortie: 0, carrier: null, closest: 0,
   mult() { return Math.min(2.5, 1 + Math.max(0, this.chain - 1) * .25); },
   objective() { const S = SORTIES[this.sortie], n = this.enemies.filter(e => !e.dead && e.goal).length; if (S.endless) return `Wave ${this.wave}, ${n} left`; const later = S.waves.slice(this.wave).reduce((s, w) => s + Object.entries(w).reduce((a, [k, v]) => a + (!S.only || S.only === k ? v : 0), 0), 0); return `${n + later} to go`; } };
-const OPT = { flight: 'assist', quality: 'auto', invert: false, blur: true, sfx: true, music: true }, BEST = {};
+const OPT = { flight: 'assist', quality: 'auto', invert: false, blur: true, sfx: true, music: true, swap: false, size: 'normal', auto: false, buzz: true }, BEST = {};
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('kestrel-' + k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem('kestrel-' + k, JSON.stringify(v)); } catch (_) {} } };
 Object.assign(OPT, store.get('options')); Object.assign(BEST, store.get('best'));
 const RELOAD = 10;          // seconds to replace a missile
@@ -71,7 +71,7 @@ async function start(i) {
   G.sortie = i; G.flight = (G.flight || 0) + 1; HUD.radioT = HUD.toastT = 0; const S = SORTIES[i]; clearField(); relight(S.light); resetPlayer();
   Object.assign(G, { t: 0, slow: 1, score: 0, chain: 0, chainT: 0, wave: 0, down: 0, over: 0, won: false, taken: 0, closest: 0, gotCoins: 0, gotGems: 0, trailsLeft: 6, trailN: 0, lootT: 3 });
   if (S.guard) { const g = Models.ship('carrier'); G.carrier = { g, pos: new V3(120, 0, 700), T: { len: 300 } }; scene.add(g); }
-  nextWave(); HUD.text('objT', S.goal); show('play'); HUD.resize(HUD.w, HUD.h); Snd.level = 1; Post.fadeIn(.8); Post.fresh = 3; G.busy = false;
+  Input.thr = .5; nextWave(); HUD.text('objT', S.goal); show('play'); HUD.resize(HUD.w, HUD.h); Snd.level = 1; Post.fadeIn(.8); Post.fresh = 3; G.busy = false;
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -79,7 +79,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 function flyPlayer(dt, c) {
   const S = damp(7, dt); P.sx += (c.x - P.sx) * S; P.sy += (c.y - P.sy) * S;
   const jet = craft(), boosting = c.boost && P.ab > .02 && !P.dry; if (P.ab <= .02) P.dry = true; if (P.ab > .22) P.dry = false; P.ab = clamp(P.ab + (boosting ? -dt / (7 * (1 + .2 * level('burner'))) : dt / 9), 0, 1);
-  P.speed += ((boosting ? jet.boost : c.brake ? 112 : jet.cruise) - P.speed) * damp(boosting ? 1.5 : 1.0, dt); P.boost += ((boosting ? 1 : 0) - P.boost) * damp(4, dt);
+  const thr = c.thr ?? .5, want = boosting ? jet.boost : c.brake ? 108 : thr < .5 ? lerp(130, jet.cruise, thr * 2) : lerp(jet.cruise, jet.cruise * 1.28, thr * 2 - 1);      // the lever: slow, cruise in the middle, fast
+  P.speed += (want - P.speed) * damp(boosting ? 1.5 : c.brake ? 1.7 : 1.0, dt); P.boost += ((boosting ? 1 : 0) - P.boost) * damp(4, dt);
   const rate = 1.06 * clamp(1.32 - P.speed / 700, .72, 1.18) * (c.brake ? 1.2 : 1) * jet.turn;
   const full = OPT.flight === 'full' && G.screen === 'play';      // behind the menus the jet always flies itself level
   if (full) {
@@ -103,7 +104,7 @@ function flyPlayer(dt, c) {
   if (touchesRock()) { if (G.screen === 'play' && !(G.over && G.won)) { crash(); return; } P.pitch = Math.max(P.pitch, .85); if (full) P.q.setFromEuler(ea.set(P.pitch, P.yaw, P.bank, 'YXZ')); P.pos.y = Math.max(P.pos.y, g + 6); }
   if (P.pos.y < 9) { if (full && P.vel.y < -14) hurtPlayer(999, 'You hit the sea.'); P.pos.y = 9; if (P.pitch < .02) P.pitch = .02; }
   if (P.pos.y < 34 && g < 2 && Math.random() < dt * 55) FX.puff(new V3(P.pos.x + rand(-5, 5), 2, P.pos.z).addScaledVector(P.fwd, -8), new V3(P.vel.x * .25 + rand(-12, 12), rand(12, 26), P.vel.z * .25 + rand(-12, 12)), { dark: 1.3, life: 1, s0: 4, s1: 17, a: .5, grav: 30 });
-  warnSmoke(dt, Math.max(0, P.speed - (boosting ? jet.boost : c.brake ? 112 : jet.cruise)));
+  warnSmoke(dt, Math.max(0, P.speed - want));
   my.g.position.copy(P.pos); my.g.quaternion.copy(P.q); Models.flame(my, clamp((P.speed - 90) / 190, .1, .8) + P.boost * .9, G.t + performance.now() / 1000);
   const pull = clamp((Math.hypot(P.sx, P.sy) - .45) * 1.7 + P.boost * .15, 0, 1); my.vap.forEach((t, i) => t.add(my.tips[i].clone().applyQuaternion(P.q).add(P.pos), pull));
 }
@@ -131,7 +132,7 @@ function crash() {
   if (!CALM) FX.shake = 1.5;
 }
 function hurtPlayer(d, why) {
-  if (!P.alive || G.over && G.won) return; if (d < 900) d *= (1 - .1 * level('armour')) * craft().hit; P.hp -= d; P.hurtT = 0; G.taken += Math.min(d, 100); Post.hurt = Math.min(1, Math.max(Post.hurt, .22) + d * .018); if (!CALM) FX.shake = Math.min(1.5, FX.shake + .2 + d * .025); Snd.hurt();
+  if (!P.alive || G.over && G.won) return; if (d < 900) d *= (1 - .1 * level('armour')) * craft().hit; P.hp -= d; P.hurtT = 0; G.taken += Math.min(d, 100); Post.hurt = Math.min(1, Math.max(Post.hurt, .22) + d * .018); if (!CALM) FX.shake = Math.min(1.5, FX.shake + .2 + d * .025); Snd.hurt(); buzz(d > 12 ? 60 : 18);
   if (P.hp <= 0) { P.hp = 0; P.alive = false; my.g.visible = my.flames.visible = false; my.vap.forEach(t => t.cut()); FX.explode(P.pos.clone(), 1.25, P.vel.clone().multiplyScalar(.4)); Snd.boom(0, 1.2); finish(false, why || 'You were shot down.'); }
 }
 
@@ -145,9 +146,9 @@ function weapons(dt, c) {
   if (c.next && list.length) { const i = list.findIndex(o => o.e === P.target); P.target = list[(i + 1) % list.length].e; P.lock = 0; P.held = 6; Snd.click(); } else if (P.held <= 0 && list[0] && list[0].e !== P.target) { P.target = list[0].e; P.lock = 0; }
   const cur = list.find(o => o.e === P.target), was = P.lock;
   if (cur && cur.a < .33 && cur.d < 2500) P.lock = Math.min(1, P.lock + dt / 1.25); else P.lock = Math.max(0, P.lock - dt * 2.2);
-  if (P.lock >= 1 && was < 1) Snd.locked(); else if (P.lock > 0 && P.lock < 1 && P.lock > was) { P.beep = (P.beep || 0) - dt; if (P.beep <= 0) { P.beep = .16 - P.lock * .08; Snd.lockBeep(760 + P.lock * 420); } }
+  if (P.lock >= 1 && was < 1) { Snd.locked(); buzz(25); } else if (P.lock > 0 && P.lock < 1 && P.lock > was) { P.beep = (P.beep || 0) - dt; if (P.beep <= 0) { P.beep = .16 - P.lock * .08; Snd.lockBeep(760 + P.lock * 420); } }
   // guns: rounds bend slightly towards the lead point when the nose is nearly on
-  P.gunT -= dt; const fire = c.gun && !P.jam;
+  P.gunT -= dt; const fire = !P.jam && (c.gun || OPT.auto && Input.touch && P.heat < .8 && list.some(o => o.d < 1100 && o.a < .05 + o.e.T.r / o.d));
   if (fire) for (; P.gunT <= 0; P.gunT += .05) {
     const d = P.fwd.clone(); let best = .085; for (const o of list) if (o.d < 1700) { const t = o.d / 1500, l = o.e.pos.clone().addScaledVector(o.e.vel, t).addScaledVector(P.vel, -t).sub(P.pos).normalize(), a = Math.acos(clamp(l.dot(P.fwd), -1, 1)), lim = best + o.e.T.r / o.d; if (a < lim) { best = a; d.copy(P.fwd).lerp(l, .88).normalize(); } }
     d.x += rand(-.0035, .0035); d.y += rand(-.0035, .0035); d.z += rand(-.0035, .0035); P.side *= -1;
@@ -299,7 +300,7 @@ function frame(now) {
   requestAnimationFrame(frame); const real = (now - last) / 1000; last = now; if (real <= 0) return; run(Math.min(real, .05)); tune(real);
 }
 function run(dt) {
-  const c = Input.read(OPT); if (G.screen === 'play' && c.pause) { pause(); return; } if (G.screen === 'options' && c.pause && G.paused) { resume(); return; } if (G.screen === 'hangar' && c.pause) { closeHangar(); return; } if (c.view && G.screen === 'play') cam.view ^= 1;
+  const c = Input.read(OPT, dt); if (G.screen === 'play' && c.pause) { pause(); return; } if (G.screen === 'options' && c.pause && G.paused) { resume(); return; } if (G.screen === 'hangar' && c.pause) { closeHangar(); return; } if (c.view && G.screen === 'play') cam.view ^= 1;
   const still = G.paused, s = still ? 0 : step(dt, c); if (!still) flyCamera(s || dt); Post.boost = still ? 0 : P.boost * (P.alive ? 1 : 0); Post.hurt = Math.max(0, Post.hurt - dt * 1.3);
   if (G.carrier) { G.carrier.g.position.set(P.pos.x + wrapd(G.carrier.pos.x - P.pos.x), Math.sin(G.t * .5) * .5, P.pos.z + wrapd(G.carrier.pos.z - P.pos.z)); }
   World.update(World.time = (World.time || 0) + s, camera, P.pos, P.pos); FX.update(s, camera, P.alive ? P.vel : T1.copy(P.vel).multiplyScalar(.12), G.bullets); Post.render(scene, fxScene, camera, still ? 0 : dt); Snd.engine(!still && P.alive && G.screen === 'play', clamp((P.speed - 100) / 230, 0, 1), P.boost);
@@ -313,7 +314,7 @@ function tune(real) {                                   // drop a quality step w
 // ---------------------------------------------------------------- menus
 const WING = '<svg viewBox="0 0 74 40" aria-hidden="true"><path fill="currentColor" d="M37 14 30 6 0 0l8 9-3 1 9 7-2 2 11 5-1 3 10-1 5 12 5-12 10 1-1-3 11-5-2-2 9-7-3-1 8-9-30 6z"/></svg>';
 const wingRow = n => `<span class="w" role="img" aria-label="${n} of 3 wings">${[0, 1, 2].map(i => i < n ? WING.replace('<svg', '<svg class="on"') : WING).join('')}</span>`;
-function show(s) { G.screen = s; document.body.dataset.screen = s === 'options' && !G.paused ? 'options' : s; $('options').hidden = s !== 'options'; $('result').hidden = s !== 'result'; $('hangar').hidden = s !== 'hangar'; if (s === 'menu') drawMenu(); if (s !== 'play') { Input.keys.clear(); Input.gun = false; } }
+function show(s) { G.screen = s; document.body.dataset.screen = s === 'options' && !G.paused ? 'options' : s; $('options').hidden = s !== 'options'; $('result').hidden = s !== 'result'; $('hangar').hidden = s !== 'hangar'; if (s === 'menu') drawMenu(); Input.release(); }
 function drawMenu() {
   $('purse').innerHTML = purseHTML() + '<em>Hangar</em>';
   $('list').innerHTML = SORTIES.map((s, i) => `<button role="radio" aria-checked="${i === G.sortie}" data-i="${i}"><span>${s.name}<small>${s.sub}</small></span>${wingRow(BEST[s.id]?.wings || 0)}</button>`).join('');
@@ -321,14 +322,16 @@ function drawMenu() {
   const S = SORTIES[G.sortie], b = BEST[S.id]; $('brief').textContent = S.brief + (b ? ` Your best: ${b.score.toLocaleString()}.` : ''); if (World.now !== S.light && World.now) { Post.fadeOut(5); clearTimeout(G.lt); G.lt = setTimeout(() => { if (G.screen === 'menu') { relight(SORTIES[G.sortie].light); Post.fadeIn(1.8); } }, 230); }
 }
 function toMenu() { G.paused = false; clearField(); if (!P.alive) resetPlayer(); P.pos.y = Math.max(P.pos.y, 480); P.speed = 190; P.bank = 0; P.boost = 0; if (OPT.flight === 'full') { P.pitch = 0; P.q.setFromEuler(ea.set(0, P.yaw, 0)); } Post.fadeIn(1.4); show('menu'); Snd.level = 0; }
-function keysHelp() { const t = Input.touch, k = t ? [['Left side', 'Drag to steer'], ['Gun, Missile', 'Hold to fire, tap to launch when locked'], ['Boost, Flares', 'Afterburner, and decoys for missiles'], ['Target', 'Switch to the next raider']] : [['Mouse, arrows or WASD', 'Steer'], ['Left click or Space', 'Guns'], ['Right click or E', 'Missile, once locked.'], ['Shift', 'Afterburner'], ['Q', 'Air brake, for tighter turns'], ['F', 'Flares'], ['R', 'Next target'], ['V', 'Nose view'], ['P or Esc', 'Pause']]; $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
+function keysHelp() { const t = Input.touch, k = t ? [['Thumb area', 'Drag to steer'], ['Speed lever', 'Slide up for faster, down for slower. It stays put'], ['Fire', 'Hold for guns. The ring shows heat'], ['Missile', 'Tap once the ring is full'], ['Boost', 'Hold for the afterburner'], ['Brake', 'Hold to slow down and turn tighter'], ['Flares', 'Fool a missile that is chasing you'], ['Target', 'Next raider']] : [['Mouse, arrows or WASD', 'Steer'], ['Left click or Space', 'Guns'], ['Right click or E', 'Missile, once locked.'], ['Shift', 'Afterburner'], ['Mouse wheel, or Z and X', 'Speed: slower and faster'], ['Q or B', 'Brake, for tighter turns'], ['F', 'Flares'], ['R', 'Next target'], ['V', 'Nose view'], ['P or Esc', 'Pause']]; $('keys').innerHTML = k.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
 function options() { keysHelp(); $('optT').textContent = G.paused ? 'Paused' : 'Controls and options'; $('optF').innerHTML = G.paused ? '<button class="go" id="p-go">Carry on</button><button class="ghost" id="p-again">Restart sortie</button><button class="ghost" id="p-quit">All sorties</button>' : '<button class="go" id="p-back">Done</button>'; if (G.paused) { $('p-go').onclick = resume; $('p-again').onclick = () => { G.paused = false; start(G.sortie); }; $('p-quit').onclick = toMenu; } else $('p-back').onclick = () => show('menu'); show('options'); $('optF').firstElementChild.focus({ preventScroll: true }); }
 function pause() { if (G.screen !== 'play' || G.over) return; G.paused = true; Snd.click(); options(); }
 function resume() { G.paused = false; Snd.click(); show('play'); last = performance.now(); }
 function bindOptions() {
   for (const k in OPT) { const e = $('o-' + k); if (!e) continue; if (e.type === 'checkbox') e.checked = OPT[k]; else e.value = OPT[k]; e.onchange = () => { OPT[k] = e.type === 'checkbox' ? e.checked : e.value; store.set('options', OPT); apply(k); }; }
 }
-function apply(k) { if (k === 'quality') Post.setQuality(OPT.quality === 'auto' ? (Input.touch ? 'medium' : 'high') : OPT.quality); if (k === 'blur') Post.blur = OPT.blur && !CALM; if (k === 'sfx' || k === 'music') { Snd.init(); Snd.set(OPT.sfx, OPT.music); } if (k === 'flight' && OPT.flight === 'assist') { ea.setFromQuaternion(P.q, 'YXZ'); P.yaw = ea.y; P.pitch = clamp(ea.x, -1.2, 1.2); P.bank = 0; } }
+function layoutPad() { document.body.classList.toggle('swap', !!OPT.swap); $('fire').style.setProperty('--k', { small: .85, large: 1.18 }[OPT.size] || 1); }
+async function fullScreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (Input.touch && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {}); } } catch (_) {} }
+function apply(k) { if (k === 'swap' || k === 'size') layoutPad(); if (k === 'buzz') buzz(30); if (k === 'quality') Post.setQuality(OPT.quality === 'auto' ? (Input.touch ? 'medium' : 'high') : OPT.quality); if (k === 'blur') Post.blur = OPT.blur && !CALM; if (k === 'sfx' || k === 'music') { Snd.init(); Snd.set(OPT.sfx, OPT.music); } if (k === 'flight' && OPT.flight === 'assist') { ea.setFromQuaternion(P.q, 'YXZ'); P.yaw = ea.y; P.pitch = clamp(ea.x, -1.2, 1.2); P.bank = 0; } }
 
 async function boot(saved) {
   const bar = v => { $('loadB').style.transform = `scaleX(${v})`; };
@@ -341,7 +344,7 @@ async function boot(saved) {
     HUD.init(); Input.init($('stage')); await tickle(); await World.build(renderer, scene, bar); $('loadP').textContent = 'Building the clouds'; await tickle(); Post.init(renderer); Post.setQuality(OPT.quality === 'auto' ? (Input.touch ? 'medium' : 'high') : OPT.quality); Post.blur = OPT.blur && !CALM; bar(.88); await tickle();
     FX.init(fxScene); loadPurse(); my = Models.jet('kestrel', fxScene, true); my.kind = 'kestrel'; my.vap = my.tips.map(() => FX.trail({ w0: .22, w1: 1.7, life: .8, a: .42, step: 4, near: 4 })); my.vap.forEach(t => { t.keep = true; }); scene.add(my.g); setJet(PURSE.jet);
     const fit = () => { const w = $('stage').clientWidth || 1, h = $('stage').clientHeight || 1; HUD.resize(w, h); camera.aspect = w / h; Post.resize(w, h); }; fit(); new ResizeObserver(fit).observe($('stage'));
-    bindOptions(); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    bindOptions(); layoutPad(); $('o-full').hidden = !document.fullscreenEnabled; $('o-full').onclick = fullScreen; document.addEventListener('fullscreenchange', () => { $('o-full').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; }); Snd.sfx = OPT.sfx; Snd.music = OPT.music; $('fly').onclick = () => start(G.sortie); $('optB').onclick = () => { Snd.init(); options(); }; $('pauseB').onclick = pause; $('purse').onclick = openHangar; $('h-back').onclick = closeHangar; document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
     if (saved && saved.sortie >= 0 && saved.sortie < SORTIES.length) G.sortie = saved.sortie; relight(SORTIES[G.sortie].light); resetPlayer(); bar(1); await measureBeat(); show('menu'); Post.fadeIn(.8); last = performance.now(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('loadP').textContent = e.message || 'The game could not start.'; }
 }
