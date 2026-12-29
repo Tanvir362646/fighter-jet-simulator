@@ -21,7 +21,7 @@ Collect coins and diamonds as you play, then spend them in the hangar on four mo
 | Shift | Afterburner |
 | Mouse wheel, or Z and X | Speed: slower and faster |
 | Q or B | Brake |
-| F | Flares |
+| F | Flares: break a lock, or fool a missile |
 | R | Next target |
 | V | Nose view |
 | P or Esc | Pause and options |

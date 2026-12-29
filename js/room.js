@@ -36,6 +36,7 @@ class Room {
         to.by[p.uid] = now; if (to.link) to.link.send(['h', p.uid, to.uid, m[3]]); return;
       }
       case 'm': { const to = this.pilots.get(m[2]); if (!to || to === p || this.over || !this.near(p, to, 4200)) return; p.shots = (p.shots || []).filter(t => now - t < 10); if (p.shots.length >= 14) return; p.shots.push(now); to.by[p.uid] = now; this.tell(['m', p.uid, to.uid], p.uid); return; }
+      case 'l': { const to = this.pilots.get(m[2]); if (to && to !== p && to.link && [0, 1, 2].includes(m[3]) && (!m[3] || this.near(p, to, 4200))) to.link.send(['l', p.uid, to.uid, m[3]]); return; }      // locking on: only the pilot in the sight is told
       case 'f': if (now - (p.flare ?? -9) > .5) { p.flare = now; this.tell(['f', p.uid], p.uid); } return;
       case 'd': {
         if (now - (p.down ?? -9) < 2) return; p.down = now; p.up = false; const by = this.pilots.get(m[2]), k = by && by !== p && now - (p.by[by.uid] ?? -99) < 12 ? by : null;      // credit only for someone who really hit

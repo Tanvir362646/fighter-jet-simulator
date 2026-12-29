@@ -32,10 +32,10 @@ const HUD = {
         const r = clamp(e.T.len * h / dist * .85, 13, 90), q = r * .4;
         g.globalAlpha = sel ? 1 : .75; line(col, sel ? 2.4 : 1.6, () => { for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.moveTo(p.x + a * r, p.y + b * (r - q)); g.lineTo(p.x + a * r, p.y + b * r); g.lineTo(p.x + a * (r - q), p.y + b * r); } }); g.globalAlpha = 1;
         if (sel) {
-          g.fillStyle = cream; g.textAlign = 'center'; g.font = '600 14px "Saira Semi Condensed",Arial'; g.fillText(`${e.T.name}  ${(dist / 1000).toFixed(1)} km`, p.x, p.y + r + 14);
+          g.fillStyle = cream; g.textAlign = 'center'; g.font = '600 14px "Saira Semi Condensed",Arial'; g.fillText(`${e.T.name}  ${(dist / 1000).toFixed(1)} km`, p.x, p.y + r + (P.lock >= 1 ? 32 : 14));
           if (e.T.hp > 60) { g.fillStyle = 'rgba(4,22,28,.6)'; g.fillRect(p.x - 30, p.y - r - 12, 60, 5); g.fillStyle = red; g.fillRect(p.x - 30, p.y - r - 12, 60 * clamp(e.hp / e.T.hp, 0, 1), 5); }
           if (P.lock > 0) line(P.lock >= 1 ? red : sand, 3, () => g.arc(p.x, p.y, r + 8 + (1 - P.lock) * 26, -Math.PI / 2, -Math.PI / 2 + TAU * P.lock));
-          if (P.lock >= 1) { g.fillStyle = red; g.font = '700 15px "Saira Semi Condensed",Arial'; g.fillText('Locked', p.x, p.y - r - 22); }
+          if (P.lock >= 1) { const z = r + 15 + Math.sin(G.t * 9) * 2; line(red, 2.4, () => { g.moveTo(p.x, p.y - z); g.lineTo(p.x + z, p.y); g.lineTo(p.x, p.y + z); g.lineTo(p.x - z, p.y); g.closePath(); }); g.fillStyle = red; g.font = '700 17px "Saira Semi Condensed",Arial'; g.fillText(P.rack.some(v => v <= 0) ? 'Locked, fire!' : 'Locked, reloading', p.x, p.y - r - 32); }
           if (dist < 1700) { const t = dist / 1500, l = this.project(this.v.copy(e.pos).addScaledVector(e.vel, t).addScaledVector(P.vel, -t), cam); if (!l.behind) { line(sand, 2, () => { g.arc(l.x, l.y, 8, 0, TAU); }); g.globalAlpha = .5; line(sand, 1, () => { g.moveTo(p.x, p.y); g.lineTo(l.x, l.y); }); g.globalAlpha = 1; } }
         }
       } else if (sel || e.goal) {                    // arrow at the edge for anything out of view
@@ -45,11 +45,13 @@ const HUD = {
       }
     }
     for (const l of G.loot) { const p = this.project(l.pos, cam); if (p.behind || l.pos.distanceTo(P.pos) < 260) continue; g.fillStyle = l.kind === 'gem' ? '#7fe6ff' : '#ffc94d'; g.beginPath(); g.arc(p.x, p.y, l.kind === 'gem' ? 4.5 : 3, 0, TAU); g.fill(); }
-    // incoming missiles
-    let close = 1e9; for (const m of G.missiles) if (!m.mine && m.target === P) { const dist = m.p.distanceTo(P.pos); close = Math.min(close, dist); const p = this.project(m.p, cam); let ax = p.x - cx, ay = p.y - cy; if (p.behind) { ax = -ax; ay = Math.abs(ay) + 40; } const a = Math.atan2(ay, ax), R = Math.min(w, h) * .23; line(red, 5, () => g.arc(cx, cy, R, a - .16, a + .16)); }
-    const warn = P.pull > 1 ? (P.rock ? 'Mountain! Pull up' : 'Pull up') : close < 1e8 ? (w < 760 ? 'Missile! Flares' : 'Missile! Break or drop flares') : P.pull ? 'Pull up' : P.hp < 25 ? 'Armour critical' : ''; if (warn) {                                     // a caution light: solid red plate, blinking
+    // who is locking on, and incoming missiles: an arc on the side they are
+    const side = (at, c, lw, half) => { const p = this.project(at, cam); let ax = p.x - cx, ay = p.y - cy; if (p.behind) { ax = -ax; ay = Math.abs(ay) + 40; } const a = Math.atan2(ay, ax), R = Math.min(w, h) * .23; line(c, lw, () => g.arc(cx, cy, R, a - half, a + half)); };
+    for (const e of G.mark.by) { const held = lockOf(e) > 1; side(e.pos, held ? red : sand, held ? 4 : 2.5, held ? .13 : .22); }
+    let close = 1e9; for (const m of G.missiles) if (!m.mine && m.target === P) { close = Math.min(close, m.p.distanceTo(P.pos)); side(m.p, red, 6, .16); }
+    const warn = P.pull > 1 ? (P.rock ? 'Mountain! Pull up' : 'Pull up') : close < 1e8 ? (P.flares < 1 ? 'Missile! Turn hard' : w < 760 || Input.touch ? 'Missile! Flares' : 'Missile! Drop flares or turn hard') : P.pull ? 'Pull up' : G.mark.n > 1 ? (w < 760 || Input.touch ? 'Missile lock!' : 'Missile lock! Turn away') : G.mark.n ? 'Enemy locking on' : P.hp < 25 ? 'Armour critical' : ''; if (warn) {                                     // a caution light: solid red plate, blinking
       const thumbs = Input.touch && h <= 560, y = h <= 560 && (thumbs || w >= 620) ? cy + h * .27 : w < 620 ? cy + Math.min(w, h) * .34 : ty + 56; g.textAlign = 'center'; g.font = '700 19px "Saira Semi Condensed",Arial'; const tw = g.measureText(warn).width + 30; let x = cx; if (thumbs) { const b = boxOf($('t-brake')); x = OPT.swap ? Math.max(cx, b.right + 8 + tw / 2) : Math.min(cx, b.left - 8 - tw / 2); }      // on phones, never under the buttons
-      g.shadowBlur = 0; g.globalAlpha = (G.t * 4 | 0) % 3 ? 1 : .45; g.fillStyle = '#bf2d16'; g.fillRect(x - tw / 2, y - 16, tw, 32); g.fillStyle = cream; g.fillText(warn, x, y + 1); g.globalAlpha = 1; }
+      const early = warn === 'Enemy locking on'; g.shadowBlur = 0; g.globalAlpha = early || (G.t * 4 | 0) % 3 ? 1 : .45; g.fillStyle = early ? sand : '#bf2d16'; g.fillRect(x - tw / 2, y - 16, tw, 32); g.fillStyle = early ? '#0b2e38' : cream; g.fillText(warn, x, y + 1); g.globalAlpha = 1; }
     P.threat = close; this.radar(G, P);
   },
 
@@ -63,6 +65,7 @@ const HUD = {
     for (const l of G.loot) dot(l.pos, l.kind === 'gem' ? '#7fe6ff' : '#ffc94d', l.kind === 'gem' ? 3 : 1.8);
     if (G.carrier) dot(G.carrier.pos, '#a8dfe6', 4, true);
     for (const e of G.enemies) if (!e.dead) { if (e === P.target) dot(e.pos, '#f8f1e2', 6, e.T.big); dot(e.pos, e.goal ? '#ff5a3c' : '#f1c98a', 3.8, e.T.big); }
+    for (const e of G.mark.by) { const [x, y, l] = at(e.pos), k = Math.min(1, (r - 6) / (l || 1)); g.strokeStyle = lockOf(e) > 1 ? '#ff5a3c' : '#ffd694'; g.lineWidth = 2; g.beginPath(); g.moveTo(r, r); g.lineTo(r + (x - r) * k, r + (y - r) * k); g.stroke(); }
     for (const m of G.missiles) if (!m.mine && (G.t * 8 | 0) % 2) dot(m.p, '#fff', 2.4);
     g.fillStyle = '#f8f1e2'; g.beginPath(); g.moveTo(r, r - 7); g.lineTo(r + 5, r + 6); g.lineTo(r, r + 3); g.lineTo(r - 5, r + 6); g.fill(); g.restore();
   },
@@ -73,7 +76,7 @@ const HUD = {
   thumb(P) {
     const ready = P.rack.filter(v => v <= 0).length; this.ring('t-gun', P.heat); $('t-gun').classList.toggle('hot', !!P.jam);
     this.ring('t-msl', ready ? P.lock : 1 - Math.min(...P.rack) / reloadTime(), ready); $('t-msl').classList.toggle('ready', ready > 0 && P.lock >= 1);
-    this.ring('t-boost', P.ab); $('t-boost').classList.toggle('hot', !!P.dry); this.ring('t-flare', P.flares >= 3 ? 1 : P.flares % 1, Math.floor(P.flares));
+    this.ring('t-boost', P.ab); $('t-boost').classList.toggle('hot', !!P.dry); this.ring('t-flare', P.flares >= 3 ? 1 : P.flares % 1, Math.floor(P.flares)); $('t-flare').classList.toggle('urge', P.flares >= 1 && (P.threat < 1e8 || G.mark.n > 1));
     const t = Math.round(Input.thr * 100); if (this.last.lever !== t) { this.last.lever = t; $('lever').style.setProperty('--t', t / 100); $('lever').setAttribute('aria-valuenow', t); }
   },
   panels(G, P) {

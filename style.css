@@ -127,4 +127,5 @@ body:not([data-screen=menu]) #menu,body:not([data-screen=free]) #free,body:not([
   #list{grid-template-columns:1fr 1fr}#list button{min-height:44px;padding-inline:12px;gap:6px;font-size:16px}#list small{display:none}#list .w svg{width:18px}#brief{min-height:0;font-size:15px;line-height:1.35}}
 @container(max-height:560px) and (max-width:620px){.touch #obj{max-width:162px}.touch #obj b{font-size:15px}.touch #radio{left:calc(var(--l) + 168px);transform:none;max-width:calc(100*var(--W) - var(--l) - var(--r) - 350px);padding-inline:10px;font-size:13px;line-height:1.25}
   .sheet,#menu{inset:0;max-height:none;clip-path:none;padding-top:max(14px,var(--it))}#list{grid-template-columns:repeat(3,1fr)}#list button{padding-inline:8px;gap:4px;font-size:15px}#list .w{gap:1px}#list .w svg{width:15px}#brief{font-size:14px;line-height:1.3}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.tb.urge{background:var(--red);--c:var(--cream);animation:urge .5s infinite alternate}@keyframes urge{to{box-shadow:0 0 0 7px rgba(255,214,148,.75)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.tb.urge{animation:none;box-shadow:0 0 0 5px rgba(255,214,148,.75)}}

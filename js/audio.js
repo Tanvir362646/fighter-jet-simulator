@@ -30,7 +30,8 @@ const Snd = {
   coin() { this.tone('triangle', 1180, 1180, .07, .10); this.tone('triangle', 1760, 1760, .16, .09, .06); },
   gem() { [1320, 1760, 2210, 2640].forEach((f, i) => this.tone('sine', f, f, .24, .08, i * .06)); },
   alarm() { for (let i = 0; i < 3; i++) this.tone('square', 640, 470, .13, .075, i * .17); },
-  flare() { for (let i = 0; i < 4; i++) this.hush('highpass', 2600, 1100, .6, .3, .22, i * .07); }, deny() { this.tone('square', 190, 150, .12, .08); }, click() { this.tone('triangle', 620, 420, .06, .13); },
+  marked(held) { if (held) { this.tone('square', 990, 990, .07, .075); this.tone('square', 1240, 1240, .07, .075, .08); } else this.tone('triangle', 700, 700, .09, .16); },
+  flare(d = 0) { const v = this.near(d); this.tone('sine', 210, 62, .11, .42 * v); this.hush('bandpass', 1300, 500, .8, .09, .4 * v); this.hush('highpass', 3200, 1500, .6, .55, .17 * v, .02); }, deny() { this.tone('square', 190, 150, .12, .08); }, click() { this.tone('triangle', 620, 420, .06, .13); },
   splash() { this.hush('lowpass', 1300, 300, .5, .5, .5); }, radio() { this.hush('bandpass', 2300, 1900, 3, .07, .13); this.tone('square', 1900, 1900, .03, .02, .05); },
   fanfare(win) { (win ? [62, 65, 69, 74] : [57, 53, 50, 45]).forEach((n, i) => { const f = 440 * 2 ** ((n - 69) / 12); this.tone('sawtooth', f, f, .7, .07, i * .14, this.mus); this.tone('triangle', f * 2, f * 2, .8, .1, i * .14, this.mus); }); },
   tick() {                                // sixteen-step sequencer; layers come in with the fighting

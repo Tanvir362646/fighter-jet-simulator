@@ -43,6 +43,10 @@ test('only the game itself is handed out, and only to known web addresses', asyn
   const get = p => fetch(`http://127.0.0.1:${port}${p}`).then(r => r.status); assert.equal(await get('/'), 200); assert.equal(await get('/js/game.js'), 200); for (const p of ['/server/server.js', '/.git/config', '/js/../package.json', '/js/%2e%2e/README.md', '/README.md']) assert.equal(await get(p), 404, p);
   await assert.rejects(new Promise((ok, no) => { const w = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { origin: 'https://example.com' } }); w.onopen = ok; w.onerror = () => no(new Error('refused')); }));
 });
+test('only the pilot in the sight is told about a lock, and only from close enough', async () => {
+  const a = await pilot('J', ['find', 'room', '', RULES.v]), b = await pilot('K', ['find', 'code', a.code, RULES.v]), c = await pilot('L', ['find', 'code', a.code, RULES.v]); a.send(state(uid('J'), 1, 0)); b.send(state(uid('K'), 1, 900)); c.send(state(uid('L'), 1, 7000)); await b.until('s', 2);
+  a.send(['l', uid('J'), uid('K'), 2]); assert.deepEqual(await b.until('l'), ['l', uid('J'), uid('K'), 2]); a.send(['l', uid('J'), uid('L'), 2]); a.send(['l', uid('J'), uid('K'), 9]); a.send(['l', uid('K'), uid('L'), 1]); await wait(80); assert.equal(c.of('l').length, 0); assert.equal(b.of('l').length, 1); assert.equal(a.shut, false); for (const x of [a, b, c]) x.w.close();
+});
 test('a visitor cannot clog the server: unread pings, endless empty rooms, refused connections', async () => {
   const net = require('node:net'), raw = (origin = 'http://localhost') => new Promise(ok => { const s = net.connect(port, '127.0.0.1', () => { s.write(`GET / HTTP/1.1\r\nHost: x\r\nOrigin: ${origin}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n`); ok(s); }); s.on('error', () => {}); s.gone = new Promise(r => s.on('close', () => r(true))); });
   const bad = await raw('https://example.com'); assert.equal(await Promise.race([bad.gone, (bad.resume(), wait(3000))]), true, 'a refused connection is closed');

@@ -138,6 +138,7 @@ const NET = {
       case 'h': if (live && p && m[2] === this.uid && fine(m[3], 0, 60)) { this.by = { uid: p.uid, at: secs() }; hurtPlayer(m[3]); } return;
       case 'm': { const e = p && p.e, q = this.pilots.get(m[2]), to = m[2] === this.uid ? P : q && q.e; if (!live || !e || !to || to === P && !P.alive) return; launch(e.pos.clone().addScaledVector(e.fwd, 9), e.fwd.clone(), Math.max(200, e.vel.length()) + 90, to, false); this.mark(p.uid); Snd.missile(e.pos.distanceTo(P.pos)); return; }
       case 'f': if (live && p && p.e) this.sparks(p.e); return;
+      case 'l': if (p && m[2] === this.uid && [0, 1, 2].includes(m[3])) { p.lock = m[3]; p.lockAt = secs(); } return;
       case 'd': {
         if (!p) return; const k = this.pilots.get(m[2]), mine = p.uid === this.uid; if (!mine) { if (p.s) { p.s.on = false; if (Number.isFinite(m[3])) p.s.n = Math.max(p.s.n, m[3]); } if (p.e && live) { FX.explode(p.e.pos.clone(), 1.2, p.e.vel); Snd.boom(p.e.pos.distanceTo(P.pos)); } this.drop(p); }
         if (k && k.uid === this.uid) { if (!G.net) return; G.down++; G.score += 100; earn(25); if (live) HUD.toast(`You shot down ${p.name}  +100`, 2.2); } else this.news(k ? `${k.name} shot down ${mine ? 'you' : p.name}` : `${mine ? 'You' : p.name} went down`); return;
@@ -167,13 +168,18 @@ const NET = {
   },
   step(dt) {                                    // once a frame while flying
     const now = secs(); if (now - this.sentAt > .066) { this.state(); for (const p of this.pilots.values()) if (p.owe) { this.send(['h', this.uid, p.uid, Math.min(60, p.owe)]); p.owe = 0; } }
-    this.safe = P.firing ? 0 : Math.max(0, this.safe - dt); G.trailsLeft = Math.max(G.trailsLeft, 2);
+    this.aiming(now); this.safe = P.firing ? 0 : Math.max(0, this.safe - dt); G.trailsLeft = Math.max(G.trailsLeft, 2);
     if (!P.alive) { this.back -= dt; if (this.back > 0) HUD.toast(`Back in ${Math.ceil(this.back)}`, .3); else this.again(); }
     for (const p of this.pilots.values()) { if (p.uid === this.uid) continue; const here = p.s && p.s.on && now - p.s.at < 3; if (here && !p.e) this.enter(p); else if (!here && p.e) this.drop(p); }
     // nobody else yet: two Shrikes to practise on, gone as soon as a real pilot turns up
     const bots = G.enemies.filter(e => !e.net); if (this.pilots.size > 1) { if (bots.length) { bots.forEach(removeEnemy); G.enemies = G.enemies.filter(e => e.net); } } else if (!bots.length && G.t > 6 && P.alive) for (let i = 0; i < 2; i++) spawn('shrike', i, 2);
   },
+  aiming(now) {                                 // tell a pilot that we are locking on to them, so their warning sounds
+    const e = P.target, n = P.alive && e && e.net && P.rack.some(v => v <= 0) ? P.lock >= 1 ? 2 : P.lock > .3 ? 1 : 0 : 0, to = n ? e.net.uid : '', was = this.aim || { n: 0, to: '', at: 0 };
+    if (n === was.n && to === was.to && (!n || now - was.at < 1)) return; if (was.n && was.to !== to) this.send(['l', this.uid, was.to, 0]); if (n) this.send(['l', this.uid, to, n]); this.aim = { n, to, at: now };
+  },
   enter(p) {
+    p.lock = 0;
     const j = Models.jet(p.jet, fxScene, false, this.coat(p.jet, p.paint)), e = p.e = { net: p, kind: 'pilot', T: { name: p.name, hp: 100, r: 10.5, len: JETS[p.jet].L * 1.9, pts: 0 }, hp: p.s.hp, pos: new V3(P.pos.x + wrapd(p.s.x - P.pos.x), p.s.y, P.pos.z + wrapd(p.s.z - P.pos.z)), vel: new V3(), fwd: new V3(0, 0, -1), up: new V3(0, 1, 0), goal: true, st: 'engage', nerve: 9, dodge: rand(TAU), gunT: 0, j, g: j.g };
     e.g.quaternion.copy(p.s.q); e.fwd.applyQuaternion(p.s.q); e.trail = FX.trail({ w0: 1.1, w1: 7, life: 2.3, a: .42, step: 13 }); scene.add(e.g); G.enemies.push(e);
   },
@@ -189,7 +195,7 @@ const NET = {
   mark(from) { const m = G.missiles[G.missiles.length - 1]; m.pvp = true; m.from = from; },
   fired(e) { this.mark(this.uid); this.send(['m', this.uid, e.net.uid]); },
   struck(from) { this.by = { uid: from, at: secs() }; hurtPlayer(42, 'A missile got you.'); },
-  sparks(e) { for (let i = 0; i < 6; i++) G.flares.push({ p: e.pos.clone(), v: e.vel.clone().multiplyScalar(.4).add(new V3(rand(-50, 50), rand(-40, 5), rand(-50, 50))), l: rand(1.6, 2.4) }); for (const m of G.missiles) if (m.target === e && Math.random() < .9) m.target = G.flares[G.flares.length - 1]; },
+  sparks(e) { popFlares(e, 6, .45); if (P.target === e && P.lock > 0) { if (P.lock >= 1) HUD.toast('Their flares broke your lock', 1.4); P.lock = 0; } },
   fell() { this.back = 3.4; P.firing = false; this.send(['d', this.uid, this.by && secs() - this.by.at < 8 ? this.by.uid : '', this.seq]); },
   resumed() {                                   // a new spot after a pause, but the same damage and the same empty racks
     if (this.over) return this.results(); if (World.now !== this.light) relight(this.light); G.bullets.length = 0; if (!P.alive) return;
