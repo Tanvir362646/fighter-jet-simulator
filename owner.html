@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approve orders</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+body{margin:0;background:#0b313b;color:#f8f1e2;font:18px/1.5 'Saira Semi Condensed','Arial Narrow',Arial,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 18px 60px;display:grid;gap:18px}
+h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:21px;margin:0}p{margin:0}
+section{display:grid;gap:12px;padding:18px;background:#0e3d49}[hidden]{display:none!important}
+label{display:grid;gap:6px}input[type=text],input[type=password],textarea{width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;border:0;background:#f8f1e2;color:#0b313b;font:inherit}
+textarea{min-height:110px}button{min-height:50px;padding:12px 20px;border:0;background:#c93418;color:#fff;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:default}.quiet{background:#1c5866}
+.ck{display:flex;gap:12px;align-items:center}.ck input{width:26px;height:26px;flex:none}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}dt{color:#f1c98a}dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:10px}.warn{color:#ffb3a3;font-weight:600}#log{margin:0;padding-left:20px}
+:focus-visible{outline:3px solid #f1c98a;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Approve orders</h1>
+  <p>For the owner of Fighter jet simulator. A player's order opens here. Find the payment in your bKash app first, then send the player their code.</p>
+  <section id="lock"><h2>Your owner key</h2><p>Paste the key from the file owner-key.txt. It stays in this browser. Never send it to anyone: whoever has it can make free codes. Add it only after typing the address of this page yourself, never on a page that a message opened.</p>
+    <label>Owner key<input id="key" type="password" autocomplete="off" spellcheck="false"></label><button id="save">Save key</button></section>
+  <section id="desk" hidden><h2>Order</h2>
+    <label>Paste the player's message here, or open the link in it<textarea id="msg" spellcheck="false"></textarea></label>
+    <div id="order" hidden style="display:grid;gap:12px"><dl><dt>Pack</dt><dd id="o-pack"></dd><dt>Money</dt><dd id="o-taka"></dd><dt>TrxID</dt><dd id="o-trx"></dd><dt>Player</dt><dd id="o-player"></dd></dl>
+      <p id="twice" class="warn" hidden></p>
+      <label class="ck"><input type="checkbox" id="seen"><span id="seenT"></span></label>
+      <button id="ok" disabled>Make the code</button></div></section>
+  <section id="answer" hidden><h2>Send this to the player</h2><textarea id="reply" readonly></textarea><div class="row"><button id="copy">Copy</button><button id="share" class="quiet">Share</button></div></section>
+  <p id="note" role="status"></p>
+  <section id="past" hidden><h2>Approved in this browser</h2><p>Orders approved on another phone or computer are not in this list, and this page cannot warn about them.</p><ol id="log"></ol><button id="forget" class="quiet">Remove the key from this browser</button></section>
+</main>
+<script src="js/packs.js?v=9"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), get = k => { try { return JSON.parse(localStorage.getItem('fjs-owner-' + k)); } catch (_) { return null; } }, set = (k, v) => localStorage.setItem('fjs-owner-' + k, JSON.stringify(v));
+let key = get('key'), order = null;
+const good = async d => { try { const o = { player: 'TESTTEST', pack: '1', trx: 'TEST000000' }; return await Codes.check(o, (await Codes.sign(o, d)).slice(1)); } catch (_) { return false; } };
+const read = s => { const m = /([1-9])\.([A-Z0-9]{8,12})\.([A-Z0-9]{8})(?![A-Z0-9])/.exec(s || ''); return m && Codes.pack(m[1]) && Codes.isTrx(m[2]) ? { pack: m[1], trx: m[2], player: m[3] } : null; };
+const log = () => { const l = get('log'); return Array.isArray(l) ? l : []; };
+function draw() {
+  $('lock').hidden = !!key; $('desk').hidden = !key; $('past').hidden = !key; $('order').style.display = order ? 'grid' : 'none'; $('order').hidden = !order;
+  $('log').textContent = ''; for (const o of log().slice(-30).reverse()) { const li = document.createElement('li'); li.textContent = `${o.day}: ${o.trx}, ${Codes.pack(o.pack) ? Codes.pack(o.pack).taka : '?'} taka, player ${o.player}`; $('log').append(li); }
+  if (!order) return; const p = Codes.pack(order.pack), old = log().filter(o => o.trx === order.trx), other = old.find(o => o.player !== order.player || o.pack !== order.pack);
+  $('o-pack').textContent = `${p.name}: ${p.coins.toLocaleString()} coins, ${p.gems} diamonds`; $('o-taka').textContent = `৳${p.taka}`; $('o-trx').textContent = order.trx; $('o-player').textContent = order.player;
+  $('seenT').textContent = `I can see ৳${p.taka} with TrxID ${order.trx} in my bKash app${old.length ? '' : ', and a search of my messages shows no code sent for this TrxID before'}`; $('twice').hidden = !old.length; $('twice').textContent = other ? `Stop: you already approved this TrxID for ${other.player === order.player ? 'another pack' : 'another player'}. One payment pays for one pack.` : 'You already approved this order. Making the code again gives the same player the same pack, which the game accepts only once.';
+  $('ok').disabled = !$('seen').checked || !!other;
+}
+function take(s) { order = read(s); $('seen').checked = false; $('answer').hidden = true; $('note').textContent = s && !order ? 'No order found in that text. It ends with a link that has the order in it.' : ''; draw(); }
+$('save').onclick = async () => { const d = $('key').value.trim(); if (!(window.crypto && crypto.subtle)) return void ($('note').textContent = 'Open this page over https.'); if (!await good(d)) return void ($('note').textContent = 'That is not the right key. Copy the whole line from owner-key.txt.'); key = d; set('key', d); $('key').value = ''; $('note').textContent = ''; draw(); };
+$('forget').onclick = () => { localStorage.removeItem('fjs-owner-key'); key = null; draw(); };
+$('msg').oninput = () => take($('msg').value); $('seen').onchange = draw;
+$('ok').onclick = async () => {
+  const p = Codes.pack(order.pack), code = await Codes.sign(order, key); if (!log().some(o => o.trx === order.trx)) set('log', [...log(), { ...order, day: new Date().toISOString().slice(0, 10) }].slice(-1000));
+  $('reply').value = `Thank you! TrxID ${order.trx} ${GAME_URL}#code=${code}`; $('answer').hidden = false; draw(); $('share').hidden = !navigator.share; $('copy').focus(); $('answer').scrollIntoView({ block: 'nearest' });
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('reply').value); } catch (_) { $('reply').select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1800); };
+$('share').onclick = () => navigator.share({ text: $('reply').value }).catch(() => {});
+addEventListener('hashchange', () => take(location.hash)); draw(); if (location.hash.length > 1) take(location.hash);
+</script>
+</body>
+</html>

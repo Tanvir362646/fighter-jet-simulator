@@ -42,6 +42,9 @@ function paint(spec) {
   g.fillStyle = P.base; g.fillRect(0, 0, S, S); g2.fillStyle = `rgb(0,${P.rough ?? 110},${P.metal ?? 70})`; g2.fillRect(0, 0, S, S); g3.fillStyle = '#808080'; g3.fillRect(0, 0, S, S);
   const blob = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); const n = 9, o = Array.from({ length: n }, (_, i) => { const a = i / n * TAU, k = r * (.6 + R() * .65); return [x + Math.cos(a) * k * 1.25, y + Math.sin(a) * k]; }); o.forEach((p, i) => { const q = o[(i + 1) % n], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; i ? g.quadraticCurveTo(...p, ...m) : (g.moveTo((o[n - 1][0] + p[0]) / 2, (o[n - 1][1] + p[1]) / 2), g.quadraticCurveTo(...p, ...m)); }); g.fill(); };
   if (P.camo) for (let i = 0; i < 17; i++) blob(R() * S, R() * 800, 50 + R() * 85, P.camo[i % P.camo.length]);
+  // White paint burns out in the sun, so the brighter the scheme, the more it is toned down. Then every panel gets a shade of its own.
+  const lum = new THREE.Color(P.base), dim = Math.round(255 - 95 * (lum.r + lum.g + lum.b) / 3), tone = (y, h) => { g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${dim},${dim},${dim})`; g.fillRect(0, y, S, h); g.globalCompositeOperation = 'source-over'; }; tone(0, 812);
+  for (let i = 0; i < 110; i++) { const k = R() * .9, z = R() * 780, w = .05 + R() * .11, h = 26 + R() * 74; g.fillStyle = `rgba(${R() < .5 ? '10,20,30' : '255,255,255'},${.02 + R() * .07})`; for (const m of [1, -1]) g.fillRect(Math.min(X(spec.S * k * m), X(spec.S * (k + w) * m)), z, spec.S * w * sx, h); }
   // weathering
   for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * .05})`; g.fillRect(R() * S, R() * 800, 2 + R() * 5, 8 + R() * 60); g2.fillStyle = `rgba(0,${90 + R() * 110 | 0},${40 + R() * 90 | 0},.22)`; g2.fillRect(R() * S, R() * 800, 4 + R() * 26, 6 + R() * 50); }
   // panel lines, mirrored left and right
@@ -54,8 +57,16 @@ function paint(spec) {
   g.fillStyle = 'rgba(12,20,24,.38)'; for (const m of [1, -1]) for (let z = -L; z < L; z += L * .017) for (const k of [.09, .195, .37, .53, .71]) g.fillRect(X(SP * k * m), Z(z), 1.6, 1.6);
   if (P.stripe) { g.fillStyle = P.stripe; for (const m of [1, -1]) { for (const [k, w] of P.bands || [[.80, .07], [.90, .03]]) g.fillRect(Math.min(X(SP * k * m), X(SP * (k + w) * m)), 0, SP * w * sx, 800); } g.beginPath(); g.moveTo(X(0), Z(-L)); g.lineTo(X(SP * .05), Z(-L * .66)); g.lineTo(X(-SP * .05), Z(-L * .66)); g.fill(); }
   if (P.round) for (const m of [1, -1]) { const x = X(SP * .60 * m), z = Z(L * (P.roundZ ?? .33)), r = SP * .088 * sx; const ring = (k, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, z, r * k, 0, TAU); g.fill(); }; ring(1, P.round[0]); ring(.74, P.round[1]); ring(.36, P.round[0]); }
+  // soft dirt where air and heat leave it: along the spine, behind the wing roots and around the engines
+  const soot = (x, y, w, h, a, rgb = '10,14,16') => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${rgb},${a})`); q.addColorStop(1, `rgba(${rgb},0)`); g.save(); g.translate(x, y); g.scale(w, h); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  for (const m of [1, -1]) { soot(X(SP * .20 * m), Z(L * .12), S * .045, 330, .30); soot(X(SP * .34 * m), Z(L * .55), S * .10, 120, .20); for (const [nx, , nz, r] of spec.nozzles) soot(X(nx * m), Z(nz - r * 1.6), r * sx * 1.7, r * sz * 4.2, .42, '34,24,18'); }
+  // Contact shading: soft dark bands where the wings and intakes meet the body, flap hinges and worn leading edges.
+  const flat = spec.fins.filter(f => !f.tail), wing0 = Math.min(...flat.map(f => f.a[2])) - spec.L * .04, at = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[2], b[2], k)]; g.lineJoin = g.lineCap = 'round';
+  const rim = (secs, from, a) => { for (const m of [1, -1]) for (const e of [1, -1]) { const p = secs.filter(s => s[0] >= from).map(([z, x, , w]) => [X((x + w * e) * m), Z(z)]); for (let i = 0; i < 7; i++) { g.strokeStyle = `rgba(6,14,24,${a})`; g.lineWidth = 5 + i * 14; g.beginPath(); p.forEach((q, j) => g[j ? 'lineTo' : 'moveTo'](...q)); g.stroke(); } } };
+  rim(spec.body, wing0, .024); for (const p of spec.pods || []) rim(p, -1e9, .034);
+  for (const f of flat) { line([at(f.d, f.a, .2), at(f.c, f.b, .24)], 2.4); g.strokeStyle = 'rgba(235,240,244,.30)'; g.lineWidth = 4; for (const m of [1, -1]) { g.beginPath(); g.moveTo(X(f.a[0] * m), Z(f.a[2])); g.lineTo(X(f.b[0] * m), Z(f.b[2])); g.stroke(); } }
   // tail strip
-  g.fillStyle = P.tail || P.base; g.fillRect(0, 812, S, 212); g.fillStyle = P.stripe || P.base; g.fillRect(0, 812, S, 58); g.fillRect(0, 882, S, 12);
+  g.fillStyle = P.tail || P.base; g.fillRect(0, 812, S, 212); tone(812, 212); g.fillStyle = P.stripe || P.base; g.fillRect(0, 812, S, 58); g.fillRect(0, 882, S, 12);
   if (P.bird) for (let i = 0; i < 3; i++) { g.save(); g.translate(215 + i * 340, 942); g.fillStyle = P.stripe; g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(26, -16, 78, -34); g.quadraticCurveTo(38, 2, 14, 8); g.lineTo(22, 40); g.lineTo(0, 28); g.lineTo(-22, 40); g.lineTo(-14, 8); g.quadraticCurveTo(-38, 2, -78, -34); g.quadraticCurveTo(-26, -16, 0, -30); g.fill(); g.restore(); }
   const tex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { map: tex(c, true), rm: tex(c2), bump: tex(c3) };
@@ -64,7 +75,7 @@ function paint(spec) {
 const JETS = {
   kestrel: {                                   // the player: twin-engine, canted tails
     S: 6.6, L: 9.8, seed: 9, m: 28,
-    paint: { base: '#c9cfcd', camo: ['#8fa3a6', '#9fb0b1', '#b9c1bf'], stripe: '#e8452a', round: ['#0d4452', '#f3efe4'], tail: '#b4c0c0', bird: true, rough: 105, metal: 75 },
+    paint: { base: '#97a4a7', camo: ['#6d8287', '#7f9296', '#8d9b9d'], stripe: '#e8452a', round: ['#0d4452', '#f3efe4'], tail: '#b4c0c0', bird: true, rough: 105, metal: 75 },
     body: [[-9.7, 0, -.05, .03, .03], [-9.1, 0, -.03, .2, .18], [-8.2, 0, .02, .43, .38], [-6.6, 0, .1, .74, .66, 2.2], [-4.6, 0, .16, .98, .84, 2.4], [-2.6, 0, .1, 1.35, .84, 2.9], [0, 0, .02, 1.9, .78, 3.2], [3, 0, 0, 1.98, .74, 3.4], [6, 0, 0, 1.8, .62, 3.4], [7.7, 0, 0, 1.52, .5, 3.2], [8.3, 0, 0, .9, .16, 2.4]],
     canopy: [[-6.9, 0, .62, .04, .03], [-6.3, 0, .68, .36, .28], [-5.2, 0, .82, .52, .5], [-4.0, 0, .86, .52, .52], [-2.8, 0, .80, .40, .36], [-1.7, 0, .74, .1, .08]],
     pods: [[[-3.5, 1.52, -.12, .5, .52, 4.5], [-1.5, 1.56, -.14, .56, .56, 4], [2, 1.42, -.12, .6, .5, 3.4], [6, 1.0, -.05, .55, .45, 3]]],
@@ -117,8 +128,8 @@ const JETS = {
 const Models = {
   cache: {},
   dark: aired(new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: .55, metalness: .7, side: THREE.DoubleSide })),
-  glass: aired(new THREE.MeshPhysicalMaterial({ color: 0x1a1408, roughness: .06, metalness: .35, clearcoat: 1, clearcoatRoughness: .03 })),
-  hot: new THREE.MeshBasicMaterial({ fog: false, color: raw(9, 3.2, .9) }),
+  glass: aired(new THREE.MeshPhysicalMaterial({ color: raw(.62, .60, .50), roughness: .14, metalness: 1, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: .03 })),      // tinted glass mirrors the sky instead of swallowing it
+  hot: new THREE.MeshBasicMaterial({ fog: false, color: raw(9, 3.2, .9) }), lamp: new THREE.MeshBasicMaterial({ fog: false, vertexColors: true }),
   kind(name) {
     if (this.cache[name]) return this.cache[name];
     const J = JETS[name], { S, L } = J, zs = [...J.fins, ...(J.mid || [])].filter(f => f.tail).flatMap(f => [f.a[2], f.c[2]]), z0 = Math.min(...zs), z1 = Math.max(...zs), ht = Math.max(...[...J.fins, ...(J.mid || [])].filter(f => f.tail).map(f => f.b[1]));
@@ -128,34 +139,47 @@ const Models = {
     for (const f of J.fins) { const uv = f.tail ? tail : top; body.push(fin({ ...f, uv })); body.push(fin({ ...f, a: flip(f.a), b: flip(f.b), c: flip(f.c), d: flip(f.d), n: flip(f.n), uv })); }
     for (const f of J.mid || []) body.push(fin({ ...f, uv: f.tail ? tail : top }));
     if (name === 'shrike') dark.push(capAt([-7.42, 0, 0, .54, .54], 18, -1, () => [0, 0]));
+    for (const i of [1, 3]) { const [z, x, y, w, h, e] = J.canopy[i], d = L * .006, q = [x, y, w * 1.05, h * 1.05, e]; dark.push(loft([[z - d, ...q], [z + d, ...q]], 20, () => [0, 0])); }      // canopy bows
     const hot = [];
     for (const [x, y, z, r] of J.nozzles) {
       dark.push(loft([[z - r, x, y, r * 1.08, r * 1.08], [z + r * .3, x, y, r * 1.04, r * 1.04], [z + r * 1.5, x, y, r * .82, r * .82]], 18, () => [0, 0]), loft([[z + r * 1.5, x, y, r * .76, r * .76], [z - r * .3, x, y, r * .9, r * .9]], 18, () => [0, 0]));
-      hot.push(capAt([z - r * .1, x, y, r * .86, r * .86], 16, 1, () => [0, 0]));
+      hot.push(capAt([z + r * .6, x, y, r * .82, r * .82], 16, 1, () => [0, 0]));      // behind the end of the body, which used to cut across it
     }
     const t = paint(J), mat = aired(new THREE.MeshPhysicalMaterial({ map: t.map, roughnessMap: t.rm, metalnessMap: t.rm, bumpMap: t.bump, bumpScale: .6, roughness: 1, metalness: 1, clearcoat: name === 'nightjar' ? .6 : .18, clearcoatRoughness: .4 }));
-    return this.cache[name] = { J, body: merge(body), dark: merge(dark), hot: merge(hot), canopy: loft(J.canopy, 20, () => [0, 0]), mat };
+    // navigation lights: green on the right wing, red on the left, white on the tail
+    const lampAt = (x, y, z, r, c) => { const q = new THREE.SphereGeometry(r, 8, 6).translate(x, y, z), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; }, lr = .05 + S * .012, [t0] = J.tips, nz = J.nozzles[0];
+    const lamps = merge([lampAt(t0[0], t0[1] + .05, t0[2] - .3, lr, [.05, 4.6, 1.1]), lampAt(-t0[0], t0[1] + .05, t0[2] - .3, lr, [6.5, .10, .05]), lampAt(0, .3, nz[2] + .2, lr * .7, [4, 4, 4])]), strobe = merge([lampAt(t0[0], t0[1] + .06, t0[2] + .3, lr * 1.5, [60, 60, 66]), lampAt(-t0[0], t0[1] + .06, t0[2] + .3, lr * 1.5, [60, 60, 66])]);
+    return this.cache[name] = { J, lamps, strobe, body: merge(body), dark: merge(dark), hot: merge(hot), canopy: loft(J.canopy, 20, () => [0, 0]), mat };
   },
   // Afterburner plume: nested cones that fade to nothing along their length.
-  flameGeo: (() => { const p = [], c = [], idx = [], m = 14, n = 7; for (const [w, k] of [[1, .55], [.55, 1.6]]) { const o = p.length / 3; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const t = i / n, r = w * (1 - t * .82) * (1 + .18 * Math.sin(t * 11)), a = j / m * TAU; p.push(Math.cos(a) * r, Math.sin(a) * r, t); const f = k * (1 - t) ** 2.1; c.push(f, f, f); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = o + i * (m + 1) + j; idx.push(a, a + 1, a + m + 1, a + 1, a + m + 2, a + m + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(idx); return g; })(),
+  flameGeo: new THREE.CylinderGeometry(1, 1, 1, 18).rotateX(Math.PI / 2).translate(0, 0, .5),
+  // The gas is added up along each line of sight inside that tube, so it has no hard edge from any side, and shock diamonds appear with the afterburner.
+  flameMat: () => new THREE.ShaderMaterial({ uniforms: { uC: { value: raw(16, 6, 2.2) }, uP: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: 'varying vec3 vP,vO;varying float vS;void main(){vP=position;vO=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;vS=length(modelMatrix[2].xyz)/length(modelMatrix[0].xyz);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec3 uC;uniform float uP;varying vec3 vP,vO;varying float vS;void main(){
+      vec3 d=vP-vO;float a=max(dot(d.xy,d.xy),1e-6),b=dot(vO.xy,d.xy),q=b*b-a*(dot(vO.xy,vO.xy)-1.),dz=abs(d.z)<1e-5?1e-5:d.z;
+      float t0=clamp(max((-b-sqrt(max(q,0.)))/a,min(-vO.z/dz,(1.-vO.z)/dz)),0.,1.),st=(1.-t0)/12.,l=length(vec3(d.xy,d.z*vS))*st;vec3 s=vec3(0.);
+      for(int i=0;i<12;i++){vec3 p=vO+d*(t0+st*(float(i)+.5));float z=clamp(p.z,0.,1.),e=length(p.xy),r=e/mix(.92,.40,sqrt(z)),x=z*vS,f=(1.-z)*(1.-z)*smoothstep(1.,.45,e);
+        s+=(uC*exp(-r*r*3.)*f*.45+vec3(15.,12.,17.)*uP*exp(-r*r*6.)*pow(.5+.5*cos(x*2.1-.6),5.)*exp(-x*.10)*(1.-z))*l;}
+      gl_FragColor=vec4(s/(1.+dot(s,vec3(.020))),1.);}` }),
   missileGeo: (() => { const z = () => [0, 0], b = [loft([[-1.7, 0, 0, .01, .01], [-1.35, 0, 0, .1, .1], [-1.0, 0, 0, .14, .14], [1.5, 0, 0, .14, .14], [1.6, 0, 0, .1, .1]], 10, z)]; for (const n of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (const [q, l, s] of [[1.0, .55, .42], [-.7, .35, .3]]) b.push(fin({ a: [n[0] * .1, n[1] * .1, q], b: [n[0] * s, n[1] * s, q + l * .6], c: [n[0] * s, n[1] * s, q + l], d: [n[0] * .1, n[1] * .1, q + l], n: [n[1], n[0], 0], t: [.02, .01], uv: z })); return merge(b); })(),
   missileMat: aired(new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: .45, metalness: .2 })),
 
   jet(name, fx, shadows, coat) {
     const K = this.kind(name), g = new THREE.Group(), mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = !!shadows; g.add(m); return m; };
-    mesh(K.body, coat || K.mat); mesh(K.dark, this.dark); mesh(K.canopy, this.glass); const hot = new THREE.Mesh(K.hot, this.hot.clone()); g.add(hot);
+    mesh(K.body, coat || K.mat); mesh(K.dark, this.dark); mesh(K.canopy, this.glass); const hot = new THREE.Mesh(K.hot, this.hot.clone()), strobe = new THREE.Mesh(K.strobe, this.lamp); g.add(hot, new THREE.Mesh(K.lamps, this.lamp), strobe);
     const flames = new THREE.Group(); flames.matrixAutoUpdate = true;
-    const fm = new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: raw(16, 6, 2.2) });
+    const fm = this.flameMat();
     for (const [x, y, z, r] of K.J.nozzles) { const f = new THREE.Mesh(this.flameGeo, fm); f.position.set(x, y, z + r * .9); f.userData.r = r * .74; flames.add(f); }
     fx.add(flames);
     const stores = K.J.stores.map(([x, y, z]) => { const m = mesh(this.missileGeo, this.missileMat); m.position.set(x, y, z); return m; });
-    return { g, flames, fm, hot, stores, tips: K.J.tips.map(t => new V3(...t)), J: K.J };
+    return { g, flames, fm, hot, strobe, stores, tips: K.J.tips.map(t => new V3(...t)), J: K.J };
   },
   flame(j, power, t) {                         // power 0..1 idle to full, up to 2 with afterburner
-    j.flames.position.copy(j.g.position); j.flames.quaternion.copy(j.g.quaternion); j.flames.visible = j.g.visible;
+    if (j.strobe) j.strobe.visible = t * .9 % 1 < .07; j.flames.position.copy(j.g.position); j.flames.quaternion.copy(j.g.quaternion); j.flames.visible = j.g.visible; if (power > .06 && j.J !== JETS.specter) FX.lit.add(j);
     const len = (.8 + power * power * 2.6) * (1 + .12 * Math.sin(t * 71) + .08 * Math.sin(t * 113));
     for (const f of j.flames.children) f.scale.set(f.userData.r, f.userData.r, f.userData.r * len * 2.6);
-    const k = .12 + power * .62; j.fm.color.setRGB(17 * k, 6.4 * k, (1.4 + power * 1.8) * k, THREE.LinearSRGBColorSpace); j.hot.material.color.setRGB(5 + 9 * power, 1.4 + 3.6 * power, .3 + 1.2 * power, THREE.LinearSRGBColorSpace);
+    const k = .12 + power * .62; j.fm.uniforms.uC.value.setRGB(17 * k, 6.4 * k, (1.4 + power * 1.8) * k, THREE.LinearSRGBColorSpace); j.fm.uniforms.uP.value = smooth(.8, 1.5, power); j.hot.material.color.setRGB(2 + 3.6 * power, .46 + 1.25 * power, .07 + .4 * power, THREE.LinearSRGBColorSpace);
   },
 
   // Ships: vertex-coloured blocks on a lofted hull.

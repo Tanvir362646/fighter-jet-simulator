@@ -3,9 +3,9 @@
 // -> motion blur with colour fringing -> tone mapping -> colour grade. All linear half-float until the last line.
 
 const QUALITY = {
-  low:    { ratio: .75, msaa: 0, cloud: 4,  steps: 20, light: 3, taps: 6 },
-  medium: { ratio: 1,   msaa: 4, cloud: 3,  steps: 32, light: 4, taps: 8 },
-  high:   { ratio: 1.5, msaa: 4, cloud: 2,  steps: 46, light: 5, taps: 12 }
+  low:    { ratio: .75, msaa: 0, cloud: 4,  steps: 20, light: 3, taps: 6,  fine: 0 },
+  medium: { ratio: 1,   msaa: 4, cloud: 3,  steps: 32, light: 4, taps: 8,  fine: 0 },
+  high:   { ratio: 1.5, msaa: 4, cloud: 2,  steps: 46, light: 5, taps: 12, fine: 1 }
 };
 
 const Post = {
@@ -30,8 +30,9 @@ const Post = {
           float b=texture(tVol,q/2000.).r;
           float d=clamp((b-(1.-cov*pr))/max(cov*pr,.05),0.,1.);
           if(d<=0.)return 0.;
-          if(fine){float e=texture(tFine,q/500.-vec3(0.,uT*.006,0.)).r;d=clamp((d-e*.42*(1.-d*.6))/(1.-e*.30),0.,1.);}
-          return d*mix(.55,1.35,h);}
+          if(fine){float e=smoothstep(.20,.72,texture(tFine,q*.002125-vec3(0.,uT*.006,0.)).r*.68+texture(tFine,q*.006625).r*.32);
+            e=mix(e,1.-e,smoothstep(.03,.20,h));d=clamp((d-e*.60*(1.-d*.55))/(1.-e*.45),0.,1.);}          // wisps under the base, cauliflower heads above it
+          return d*(2.-d)*mix(.55,1.45,h);}
         float hg(float m,float g){float k=1.+g*g-2.*g*m;return .0795775*(1.-g*g)/(k*sqrt(k));}
         void main(){
           vec3 far=ray(vUv),d=normalize(far);float len=length(far);
@@ -43,7 +44,7 @@ const Post = {
           vec4 res=vec4(0.,0.,0.,1.);float mid=0.,wsum=0.;
           if(t1>t0+1.){
             float mu=dot(d,uSunDir),ph0=mix(hg(mu,.72),hg(mu,-.18),.45),ph1=mix(hg(mu,.36),hg(mu,-.1),.5),ph2=.0796;
-            vec3 hq=fract(vec3(gl_FragCoord.xyx)*.1031);hq+=dot(hq,hq.yzx+33.33);float ig=fract((hq.x+hq.y)*hq.z+mod(uFrame,64.)*.61803399);
+            float ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+mod(uFrame,64.)*.61803399);   // evenly spread, so neighbours cancel out
             float span=t1-t0;
             for(int i=0;i<STEPS;i++){
               float f0=(float(i)+ig)/float(STEPS),w0=pow(float(i)/float(STEPS),1.6),w1=pow(float(i+1)/float(STEPS),1.6);
@@ -52,8 +53,8 @@ const Post = {
               float od=0.,sl=26.,sp=0.;for(int j=0;j<LIGHT;j++){sp+=sl;od+=dens(p+uSunDir*sp,j<2&&t<2200.)*sl;sl*=1.75;}
               float h=clamp((p.y-uCloud.x)/(uCloud.y-uCloud.x),0.,1.),sg=.030*uDens,tau=od*sg;
               // three passes of ever softer light stand in for the many bounces inside a cloud
-              vec3 L=uSunL*(ph0*exp(-tau)+ph1*.62*exp(-tau*.34)+ph2*.52*exp(-tau*.10))*(1.-.45*exp(-n*9.))*2.1;
-              L+=uAmb*.0796*mix(1.15,3.1,h)*(1.-.35*n);
+              vec3 L=uSunL*(ph0*exp(-tau)+ph1*.60*exp(-tau*.38)+ph2*.50*exp(-tau*.13))*(1.-.45*exp(-n*9.))*2.1;
+              L+=(uAmb*mix(.70,3.0,h)+burstAt(p))*.0796*(1.-.55*n);
               float st=exp(-n*sg*ds);vec3 seg=L*(1.-st);
               res.rgb+=res.a*seg;float ww=res.a*(1.-st);mid+=t*ww;wsum+=ww;res.a*=st;
               if(res.a<.012){res.a=0.;break;}}
@@ -62,8 +63,8 @@ const Post = {
           vec3 T=airT(m);res.rgb=res.rgb*T+skyCol(d)*(1.-T)*(1.-res.a);
           // blend with last frame, looked up where this bit of cloud used to be on screen
           vec4 c=uPrev*vec4(d*m+uMove,1.);vec2 pu=c.xy/c.w*.5+.5;
-          if(c.w>0.&&pu.x>0.&&pu.y>0.&&pu.x<1.&&pu.y<1.){vec4 o=texture2D(tHist,pu);float g=.22+.25*dot(res.rgb,vec3(.33));
-            o=clamp(o,res-vec4(vec3(g),.22),res+vec4(vec3(g),.22));res=mix(res,o,uKeep);}
+          if(c.w>0.&&pu.x>0.&&pu.y>0.&&pu.x<1.&&pu.y<1.){vec4 o=texture2D(tHist,pu);float k=dist>2500.?9.:1.,g=(.22+.25*dot(res.rgb,vec3(.33)))*k;       // trust the last frame more in open air, less by rock
+            o=clamp(o,res-vec4(vec3(g),.22*k),res+vec4(vec3(g),.22*k));res=mix(res,o,uKeep);}
           gl_FragColor=res;}`,
         { ...AIR, uInv: S(new THREE.Matrix4()), uPrev: S(new THREE.Matrix4()), uNear: S(1), uFar: S(1), tDepth: T(), tHist: T(), tVol: S(this.vol), tFine: S(this.fine), uCam: S(new V3()), uMove: S(new V3()), uFrame: S(0), uKeep: S(.86), uDens: S(1) },
         { defines: { STEPS: 46, LIGHT: 5 } }),
@@ -103,8 +104,21 @@ const Post = {
               float k=linZ(texture2D(tDepth,q).r)<70.?0.:1.;vec3 w=vec3(1.+t*uFringe,1.,1.-t*uFringe)*k;
               s+=min(texture2D(tHdr,q).rgb,vec3(120.))*w;ws+=w;}
             hdr=ws.g<.5?texture2D(tHdr,vUv).rgb:s/ws;}
+          // sharpen a little, never past what is already next to the pixel, so no edge gets a halo
+          #if SHARP
+          if(near||length(vel*uRes)<3.){vec2 q=1./uRes;vec3 a=texture2D(tHdr,vUv+vec2(q.x,0.)).rgb,b=texture2D(tHdr,vUv-vec2(q.x,0.)).rgb,c=texture2D(tHdr,vUv+vec2(0.,q.y)).rgb,d=texture2D(tHdr,vUv-vec2(0.,q.y)).rgb;
+            hdr=clamp(hdr+(hdr-(a+b+c+d)*.25)*.65,min(hdr,min(min(a,b),min(c,d))),max(hdr,max(max(a,b),max(c,d))));}
+          #endif
           vec3 bl=texture2D(tBloom,vUv).rgb;hdr=mix(hdr,bl,.075);
-          if(uShaft>.001){vec3 g=vec3(0.);vec2 st=(uSunUv-vUv)/14.;for(int i=0;i<12;i++)g+=max(texture2D(tBloom,vUv+st*(float(i)+n)*.85).rgb-1.2,0.)*(1.-float(i)/12.);hdr+=g*.012*uShaft;}
+          if(uShaft>.001){vec3 g=vec3(0.);vec2 st=(uSunUv-vUv)/14.;for(int i=0;i<12;i++)g+=max(texture2D(tBloom,vUv+st*(float(i)+n)*.85).rgb-1.2,0.)*(1.-float(i)/12.);hdr+=g*.012*uShaft;
+            #if FLARE
+            // light bouncing between the lenses: a few soft discs on the far side of the picture
+            vec3 sun=min(texture2D(tBloom,clamp(uSunUv,.01,.99)).rgb,vec3(40.));float sb=max(sun.r,max(sun.g,sun.b))-3.;
+            if(sb>0.){vec2 ax=vec2(uRes.x/uRes.y,1.),c0=.5-uSunUv;vec3 f=vec3(0.);
+              for(int i=0;i<5;i++){float k=float(i),r=.028+.03*mod(k*1.7,2.3),q=length((vUv-(uSunUv+c0*(.75+k*.42)))*ax);f+=smoothstep(r,r*.72,q)*(.35+.65*smoothstep(r*.3,r,q))*mix(vec3(1.,.55,.25),vec3(.25,.75,1.),fract(k*.37+.1));}
+              hdr+=f*sb*.0045*uShaft;}
+            #endif
+          }
           float ex=uKey/pow(exp(texture2D(tEye,vec2(.5)).r)+.02,.86);
           vec3 c=aces(hdr*ex*1.75);
           float y=dot(c,vec3(.2126,.7152,.0722));
@@ -117,7 +131,7 @@ const Post = {
           gl_FragColor=vec4(c+(n-.5)/170.,1.);}`,
         { tHdr: T(), tDepth: T(), tBloom: T(), tEye: T(), uInv: S(new THREE.Matrix4()), uPrev: S(new THREE.Matrix4()), uMove: S(new V3()), uNear: S(1), uFar: S(1), uRes: S(new THREE.Vector2()), uSunDir: AIR.uSunDir, uSunUv: S(new THREE.Vector2()),
           uLift: S(new V3()), uGain: S(new V3(1, 1, 1)), uFadeCol: S(new V3()), uKey: S(.18), uSat: S(1), uCon: S(1), uFade: S(0), uHurt: S(0), uDrain: S(0), uShutter: S(.6), uRadial: S(0), uFringe: S(.8), uShaft: S(0), uSeed: S(0) },
-        { defines: { TAPS: 12 } })
+        { defines: { TAPS: 12, FLARE: 1, SHARP: 1 } })
     };
     const one = () => hdrTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.eye = [one(), one()]; this.fresh = 3;
@@ -157,7 +171,7 @@ const Post = {
   setQuality(level) {
     this.level = level; this.q = QUALITY[level]; this.scale = 1;
     const c = this.M.clouds, f = this.M.final;
-    c.defines.STEPS = this.q.steps; c.defines.LIGHT = this.q.light; c.needsUpdate = true; f.defines.TAPS = this.q.taps; f.needsUpdate = true;
+    c.defines.STEPS = this.q.steps; c.defines.LIGHT = this.q.light; c.needsUpdate = true; f.defines.TAPS = this.q.taps; f.defines.FLARE = this.q.fine; f.defines.SHARP = level === 'low' ? 0 : 1; World.fineU.value = this.q.fine; f.needsUpdate = true;
     if (this.cw) this.resize(this.cw, this.ch);
   },
 

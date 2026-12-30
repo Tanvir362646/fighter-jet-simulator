@@ -14,9 +14,9 @@ const Input = {
     const game = () => document.body.dataset.screen === 'play', coarse = matchMedia('(pointer:coarse)').matches;
     // Phone layout follows the fingers: a touchscreen laptop goes back to its own layout when the mouse moves.
     const mark = on => { if (this.touch === on) return; this.touch = on; document.body.classList.toggle('touch', on); if (HUD.w) HUD.resize(HUD.w, HUD.h); };
-    addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (game() && /^(Space|Arrow|Tab|Key|Shift|Enter)/.test(e.code) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault(); if (!e.repeat) this.once.add(e.code); this.keys.add(e.code); if (/^(Arrow|KeyW|KeyA|KeyS|KeyD)/.test(e.code)) this.src = 'keys'; });
+    addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.type === 'text' && e.code !== 'Escape') return; if (game() && /^(Space|Arrow|Tab|Key|Shift|Enter)/.test(e.code) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault(); if (!e.repeat) this.once.add(e.code); this.keys.add(e.code); if (/^(Arrow|KeyW|KeyA|KeyS|KeyD)/.test(e.code)) this.src = 'keys'; });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.release());
-    stage.addEventListener('contextmenu', e => e.preventDefault());
+    stage.addEventListener('contextmenu', e => { if (game()) e.preventDefault(); });      // right click is the missile only in flight; on the pages it is how people paste
     stage.addEventListener('wheel', e => { if (!game() || e.ctrlKey) return; e.preventDefault(); const m = e.deltaMode, px = e.deltaY * (m === 1 ? 33 : m === 2 ? 400 : 1); this.thr = clamp(this.thr - clamp(px, -100, 100) * .0008, 0, 1); }, { passive: false });
     stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = boxOf(stage), p = spot(e), k = Math.min(r.width, r.height) * .44; this.mx = clamp((p.x - r.left - r.width / 2) / k, -1, 1); this.my = clamp((p.y - r.top - r.height / 2) / k, -1, 1); if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) { this.src = 'mouse'; if (!coarse) mark(false); } });
     stage.addEventListener('pointerleave', () => { this.mx = this.my = 0; });
@@ -52,7 +52,7 @@ const Input = {
     if (opt.invert) y = -y;
     const step = (this.held('KeyX', 'Equal', 'NumpadAdd') || pb(12) ? 1 : 0) - (this.held('KeyZ', 'Minus', 'NumpadSubtract') || pb(13) ? 1 : 0); if (step && G.screen === 'play') this.thr = clamp(this.thr + step * dt * .8, 0, 1);
     const o = { x, y, thr: this.thr, gun: this.gun || this.held('Space') || this.tb.gun || pb(7), boost: this.held('ShiftLeft', 'ShiftRight') || this.tb.boost || pb(5), brake: this.held('KeyQ', 'KeyB') || this.tb.brake || pb(4) || pb(6),
-      missile: this.hit('KeyE', 'Enter', 'fire2', 't-missile') | pn(0), flare: this.hit('KeyF', 't-flare') | pn(1), next: this.hit('KeyR', 'Tab', 't-next') | pn(3), view: this.hit('KeyV', 't-view') | pn(2), pause: this.hit('KeyP', 'Escape') | pn(9) };
+      missile: this.hit('KeyE', 'Enter', 'fire2', 't-missile') | pn(0), flare: this.hit('KeyF', 't-flare') | pn(1), repair: this.hit('Digit1', 'Numpad1', 't-repair') | pn(14), shield: this.hit('Digit2', 'Numpad2', 't-shield') | pn(15), next: this.hit('KeyR', 'Tab', 't-next') | pn(3), view: this.hit('KeyV', 't-view') | pn(2), pause: this.hit('KeyP', 'Escape') | pn(9) };
     this.once.clear(); return o;
   }
 };

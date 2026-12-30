@@ -134,7 +134,7 @@ const NET = {
   take(m) {
     if (!Array.isArray(m)) return; const p = this.pilots.get(m[1]), live = G.net && G.screen === 'play' && !G.busy;
     switch (m[0]) {
-      case 's': { if (!p || p.uid === this.uid || m.length !== 14 || !m.slice(2).every(Number.isFinite) || !fine(m[3], -1e5, 1e5) || !fine(m[4], 0, 6000) || !fine(m[5], -1e5, 1e5) || p.s && m[2] <= p.s.n) return; const q = new THREE.Quaternion(m[6], m[7], m[8], m[9]); if (!(q.length() > .5)) return; p.s = { n: m[2], x: m[3], y: m[4], z: m[5], q: q.normalize(), v: clamp(m[10], 0, 700), boost: clamp(m[11], 0, 1), hp: clamp(m[12], 0, 100), on: !!(m[13] & 1), gun: !!(m[13] & 2), at: secs() }; return; }
+      case 's': { if (!p || p.uid === this.uid || m.length !== 14 || !m.slice(2).every(Number.isFinite) || !fine(m[3], -1e5, 1e5) || !fine(m[4], 0, 6000) || !fine(m[5], -1e5, 1e5) || p.s && m[2] <= p.s.n) return; const q = new THREE.Quaternion(m[6], m[7], m[8], m[9]); if (!(q.length() > .5)) return; p.s = { n: m[2], x: m[3], y: m[4], z: m[5], q: q.normalize(), v: clamp(m[10], 0, 700), boost: clamp(m[11], 0, 1), hp: clamp(m[12], 0, 100), on: !!(m[13] & 1), gun: !!(m[13] & 2), shield: !!(m[13] & 4), at: secs() }; return; }
       case 'h': if (live && p && m[2] === this.uid && fine(m[3], 0, 60)) { this.by = { uid: p.uid, at: secs() }; hurtPlayer(m[3]); } return;
       case 'm': { const e = p && p.e, q = this.pilots.get(m[2]), to = m[2] === this.uid ? P : q && q.e; if (!live || !e || !to || to === P && !P.alive) return; launch(e.pos.clone().addScaledVector(e.fwd, 9), e.fwd.clone(), Math.max(200, e.vel.length()) + 90, to, false); this.mark(p.uid); Snd.missile(e.pos.distanceTo(P.pos)); return; }
       case 'f': if (live && p && p.e) this.sparks(p.e); return;
@@ -164,7 +164,7 @@ const NET = {
   again() { for (const m of G.missiles) if (m.target === P) m.target = null; const n = [P.shots, P.hits]; resetPlayer(); [P.shots, P.hits] = n; this.arrive(); },
   state(live = true) {
     this.sentAt = secs(); const up = live && P.alive && G.net && G.screen === 'play', r = (v, k = 100) => Math.round(v * k) / k, m = v => r(wrapd(v), 10);
-    this.send(['s', this.uid, ++this.seq, m(P.pos.x), r(clamp(P.pos.y, 0, 6000), 10), m(P.pos.z), r(P.q.x, 1e4), r(P.q.y, 1e4), r(P.q.z, 1e4), r(P.q.w, 1e4), r(P.speed, 10), r(P.boost), Math.round(clamp(P.hp, 0, 100)), (up ? 1 : 0) | (up && P.firing ? 2 : 0)]);
+    this.send(['s', this.uid, ++this.seq, m(P.pos.x), r(clamp(P.pos.y, 0, 6000), 10), m(P.pos.z), r(P.q.x, 1e4), r(P.q.y, 1e4), r(P.q.z, 1e4), r(P.q.w, 1e4), r(P.speed, 10), r(P.boost), Math.round(clamp(P.hp, 0, 100)), (up ? 1 : 0) | (up && P.firing ? 2 : 0) | (up && P.shield > 0 ? 4 : 0)]);
   },
   step(dt) {                                    // once a frame while flying
     const now = secs(); if (now - this.sentAt > .066) { this.state(); for (const p of this.pilots.values()) if (p.owe) { this.send(['h', this.uid, p.uid, Math.min(60, p.owe)]); p.owe = 0; } }
@@ -187,7 +187,7 @@ const NET = {
   fly(e, dt) {                                  // follow the last report, guessing ahead a little to hide the delay
     const s = e.net.s, q = e.g.quaternion, age = Math.min(secs() - s.at + .06, .45); q.slerp(s.q, damp(14, dt)); e.fwd.set(0, 0, -1).applyQuaternion(q); e.up.set(0, 1, 0).applyQuaternion(q); e.vel.copy(e.fwd).multiplyScalar(s.v); e.hp = s.hp;
     T1.set(0, 0, -s.v * age).applyQuaternion(s.q); T1.x += P.pos.x + wrapd(s.x - P.pos.x); T1.y += s.y; T1.z += P.pos.z + wrapd(s.z - P.pos.z); if (T1.distanceTo(e.pos) > 260) { e.pos.copy(T1); e.trail.cut(); } else e.pos.addScaledVector(e.vel, dt).lerp(T1, damp(7, dt));
-    e.g.position.copy(e.pos); T2.copy(e.pos).addScaledVector(e.fwd, -e.T.len * .5); e.trail.add(T2, .8); if (s.hp < 45 && !e.smoke) e.smoke = FX.trail({ w0: 2, w1: 10, life: 1.6, a: .6, step: 9, col: [.22, .2, .2] }); else if (s.hp >= 70 && e.smoke) { e.smoke.live = false; e.smoke = null; } if (e.smoke) e.smoke.add(T2, 1); Models.flame(e.j, clamp((s.v - 90) / 190, .1, .8) + s.boost * .9, G.t + e.dodge);
+    e.g.position.copy(e.pos); T2.copy(e.pos).addScaledVector(e.fwd, -e.T.len * .5); e.trail.add(T2, .8); if (s.hp < 45 && !e.smoke) e.smoke = FX.trail({ w0: 2, w1: 10, life: 1.6, a: .6, step: 9, col: [.22, .2, .2] }); else if (s.hp >= 70 && e.smoke) { e.smoke.live = false; e.smoke = null; } if (e.smoke) e.smoke.add(T2, 1); Models.flame(e.j, clamp((s.v - 90) / 190, .1, .8) + s.boost * .9, G.t + e.dodge); if (s.shield || e.bub) FX.bubble(e, e.j, s.shield ? .5 : 0, 0);
     if (s.gun && age < .4) for (e.gunT -= dt; e.gunT <= 0; e.gunT += .07) { G.bullets.push({ p: e.pos.clone().addScaledVector(e.fwd, 10), v: e.fwd.clone().addScaledVector(T3.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)), .006).multiplyScalar(1500).add(e.vel), l: 1.2, dmg: 0, show: true }); Snd.gun(e.pos.distanceTo(P.pos)); } else e.gunT = 0;      // for show: real hits are reported by the shooter
   },
   coat(jet, id) { const k = jet + ' ' + id, c = this.coats || (this.coats = {}); if (!c[k]) { const J = JETS[jet], base = Models.kind(jet).mat, t = paint({ ...J, paint: { ...J.paint, ...PAINTS.find(p => p.id === id).paint } }), m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.map = t.map; m.roughnessMap = m.metalnessMap = t.rm; m.bumpMap = t.bump; c[k] = m; } return c[k]; },
@@ -199,7 +199,7 @@ const NET = {
   fell() { this.back = 3.4; P.firing = false; this.send(['d', this.uid, this.by && secs() - this.by.at < 8 ? this.by.uid : '', this.seq]); },
   resumed() {                                   // a new spot after a pause, but the same damage and the same empty racks
     if (this.over) return this.results(); if (World.now !== this.light) relight(this.light); G.bullets.length = 0; if (!P.alive) return;
-    const { hp, rack, flares, ab, heat, jam, dry } = P; this.again(); Object.assign(P, { hp, rack, flares, ab, heat, jam, dry });
+    const { hp, rack, flares, ab, heat, jam, dry, shield, mend, kits } = P; this.again(); Object.assign(P, { hp, rack, flares, ab, heat, jam, dry, shield, mend, kits });
   },
   // Jets differ by half as much online and upgrades stay in the hangar, so a new pilot has a chance.
   fair(c) { const k = CRAFT[0], f = this.even || (this.even = {}); return f[c.id] || (f[c.id] = { ...c, cruise: (c.cruise + k.cruise) / 2, boost: (c.boost + k.boost) / 2, turn: (c.turn + 1) / 2, hit: (c.hit + 1) / 2, stealth: false }); },

@@ -38,18 +38,89 @@ Object.assign(JETS, {
     fins: [{ a: [.9, .05, -8], b: [2.6, .02, -.6], c: [2.6, .02, 5], d: [1.4, .05, 5], n: [0, 1, 0], t: [.14, .1] }, { a: [2.4, .02, -.8], b: [6.1, -.2, 5.4], c: [6.1, -.2, 6.6], d: [2.4, .02, 7.4], n: [0, 1, 0], t: [.18, .04] }, { a: [1.2, .45, 4.8], b: [3.2, 2.9, 8.8], c: [3.25, 2.9, 9.9], d: [1.3, .35, 9.2], n: [1, -.8, 0], t: [.12, .04], tail: 1 }],
     nozzles: [[.72, 0, 8.8, .56], [-.72, 0, 8.8, .56], [2.5, -.5, 5.9, .42], [-2.5, -.5, 5.9, .42]],
     stores: [3.35, 4.1, 4.85, 5.6].flatMap((x, i) => [[x, -.5, 3.2 + i * .9], [-x, -.5, 3.2 + i * .9]]).concat([[1.0, -.95, 1], [-1.0, -.95, 1]]), tips: [[6.1, -.2, 6.3], [-6.1, -.2, 6.3]]
+  },
+  lynx: {                                      // small single-engine dogfighter: side intakes, canards, one tail
+    S: 4.9, L: 8.8, seed: 101, m: 24,
+    paint: { base: '#d6cdb4', camo: ['#a8966a', '#7f8156', '#c8bb95'], stripe: '#1f6b4c', round: ['#1f6b4c', '#f3efe4'], roundZ: .38, tail: '#7f8156', bird: true, rough: 120, metal: 60 },
+    body: [[-9, 0, -.05, .03, .03], [-7.8, 0, 0, .26, .24], [-6, 0, .06, .56, .52], [-4, 0, .14, .78, .74, 2.2], [-1.5, 0, .08, .98, .86, 2.6], [2, 0, .04, 1.05, .84, 2.6], [5.5, 0, 0, .92, .78, 2.4], [7.4, 0, 0, .72, .7]],
+    canopy: [[-6, 0, .5, .04, .03], [-5.4, 0, .6, .3, .24], [-4.4, 0, .78, .42, .4], [-3.2, 0, .82, .4, .38], [-1.6, 0, .78, .08, .07]],
+    pods: [[[-3, .92, -.12, .34, .44, 4], [-.6, .98, -.14, .4, .48, 4], [3, .8, -.1, .34, .4, 3]]],
+    fins: [{ a: [.85, -.08, -1.6], b: [4.7, -.18, 3.6], c: [4.7, -.18, 4.5], d: [.85, -.08, 5.4], n: [0, 1, 0], t: [.17, .04] }, { a: [.7, .3, -4.6], b: [2.3, .42, -3.3], c: [2.3, .42, -2.6], d: [.78, .28, -2.8], n: [0, 1, 0], t: [.07, .03] }],
+    mid: [{ a: [0, .7, 2.6], b: [0, 3.5, 6.3], c: [0, 3.5, 7.6], d: [0, .62, 7], n: [1, 0, 0], t: [.13, .04], tail: 1 }],
+    nozzles: [[0, 0, 7.5, .66]], stores: [[2.2, -.42, 1.8], [-2.2, -.42, 1.8], [3.2, -.44, 2.8], [-3.2, -.44, 2.8]], tips: [[4.7, -.18, 4.2], [-4.7, -.18, 4.2]]
+  },
+  talon: {                                     // forward-swept wings: turns like nothing else at its price
+    S: 6.4, L: 10.2, seed: 112, m: 28,
+    paint: { base: '#97a3ae', camo: ['#6f7b88', '#b0bac3', '#7f8c99'], stripe: '#f0a81c', round: ['#20303c', '#f0a81c'], roundZ: .16, tail: '#6f7b88', bird: true, rough: 92, metal: 95 },
+    body: [[-10.4, 0, -.08, .03, .03], [-9, 0, -.02, .36, .3], [-7, 0, .08, .7, .6], [-4.8, 0, .14, .96, .8, 2.3], [-2, 0, .08, 1.4, .8, 3], [2, 0, 0, 1.8, .72, 3.4], [6, 0, 0, 1.66, .6, 3.4], [8.2, 0, 0, 1.3, .46, 3]],
+    canopy: [[-7.4, 0, .54, .04, .03], [-6.7, 0, .66, .34, .27], [-5.4, 0, .82, .48, .44], [-4.1, 0, .86, .46, .44], [-2.5, 0, .8, .1, .08]],
+    pods: [[[-3.6, 1.42, -.14, .46, .5, 5], [-.4, 1.46, -.16, .54, .54, 4], [5, 1, -.05, .52, .44, 3]]],
+    fins: [{ a: [1.6, .05, .6], b: [6.2, .12, -2.4], c: [6.2, .12, -1.2], d: [1.6, .05, 5.2], n: [0, 1, 0], t: [.2, .045] }, { a: [.9, .2, -5.6], b: [3, .3, -4.1], c: [3, .3, -3.3], d: [1.1, .2, -3.1], n: [0, 1, 0], t: [.09, .03] }, { a: [1.4, 0, 6], b: [3.6, -.05, 8.5], c: [3.6, -.05, 9.4], d: [1.3, 0, 8.7], n: [0, 1, 0], t: [.1, .04] }, { a: [1.2, .5, 4.2], b: [2.7, 2.9, 7.4], c: [2.75, 2.9, 8.5], d: [1.25, .42, 8.2], n: [1, -.6, 0], t: [.12, .04], tail: 1 }],
+    nozzles: [[.72, 0, 8.4, .6], [-.72, 0, 8.4, .6]], stores: [[2.4, -.36, 1.4], [-2.4, -.36, 1.4], [3.4, -.34, .9], [-3.4, -.34, .9], [4.4, -.3, .3], [-4.4, -.3, .3], [5.4, -.24, -.4], [-5.4, -.24, -.4]], tips: [[6.2, .12, -1.4], [-6.2, .12, -1.4]]
+  },
+  marlin: {                                    // carrier jet with twin booms
+    S: 7.6, L: 10.6, seed: 123, m: 26,
+    paint: { base: '#3b7196', camo: ['#28536f', '#5b8fae', '#31627f'], stripe: '#f3efe4', bands: [[.86, .05]], round: ['#f3efe4', '#d23c22'], roundZ: .22, tail: '#28536f', bird: true, rough: 125, metal: 60 },
+    body: [[-10.6, 0, -.05, .04, .04], [-9.4, 0, 0, .46, .42], [-7, 0, .1, .92, .86, 2.2], [-4, 0, .16, 1.2, 1.02, 2.4], [0, 0, .1, 1.3, .96, 2.6], [4, 0, .04, 1.05, .74, 2.6], [7, 0, 0, .3, .24]],
+    canopy: [[-8.2, 0, .66, .05, .04], [-7.4, 0, .8, .42, .34], [-6, 0, 1.02, .56, .5], [-4.4, 0, 1.1, .52, .46], [-2.2, 0, 1.04, .1, .08]],
+    pods: [[[-3.6, 2.5, -.05, .56, .6, 4], [-1, 2.6, -.05, .68, .7, 3.4], [4, 2.6, 0, .66, .66, 3], [8.6, 2.6, 0, .58, .58]]],
+    fins: [{ a: [1.1, .1, -2.2], b: [7.4, .02, 2.4], c: [7.4, .02, 4.2], d: [1.1, .1, 4.6], n: [0, 1, 0], t: [.28, .06] }, { a: [.9, .2, -6], b: [2.4, .05, -2.6], c: [2.4, .05, 0], d: [1.1, .1, 0], n: [0, 1, 0], t: [.14, .08] }, { a: [2.6, .5, 4.4], b: [3, 3.5, 7.8], c: [3.05, 3.5, 9.3], d: [2.65, .45, 8.8], n: [1, -.14, 0], t: [.14, .05], tail: 1 }],
+    mid: [{ a: [-2.6, .12, 7.1], b: [2.6, .12, 7.1], c: [2.6, .12, 8.8], d: [-2.6, .12, 8.8], n: [0, 1, 0], t: [.1, .1] }],
+    nozzles: [[2.6, 0, 8.7, .6], [-2.6, 0, 8.7, .6]],
+    stores: [3.7, 4.5, 5.3, 6.1, 6.9].flatMap((x, i) => [[x, -.42, 1.6 + i * .5], [-x, -.42, 1.6 + i * .5]]), tips: [[7.4, .02, 3.8], [-7.4, .02, 3.8]]
+  },
+  wraith: {                                    // stealth flying wing, no tail at all
+    S: 9.6, L: 8.4, seed: 134, m: 30,
+    paint: { base: '#2a2f35', camo: ['#1f2429', '#363c43'], stripe: '#7f6bff', bands: [[.93, .02]], tail: '#1f2429', rough: 165, metal: 50 },
+    body: [[-8.4, 0, 0, .04, .03], [-7, 0, .04, .8, .34], [-5, 0, .12, 1.5, .7], [-2.4, 0, .16, 2.2, .92], [1, 0, .1, 2.5, .86, 2.1], [4, 0, .02, 2.1, .5, 2.4], [5.6, 0, 0, 1.4, .24, 3]],
+    canopy: [[-5.8, 0, .5, .05, .03], [-5, 0, .7, .44, .28], [-3.8, 0, .92, .58, .42], [-2.4, 0, 1, .48, .34], [-.4, 0, 1, .08, .06]],
+    pods: [[[-2.6, 1.5, .52, .42, .26, 4], [-.4, 1.52, .52, .48, .34, 4], [3, 1.2, .2, .4, .22, 3]]],
+    fins: [{ a: [1.1, .02, -6.2], b: [9.3, -.05, 3.6], c: [9.3, -.05, 4.7], d: [1.6, .02, 2.8], n: [0, 1, 0], t: [.55, .06] }, { a: [1.2, .02, 1], b: [4.8, -.02, 4.4], c: [4.8, -.02, 5.6], d: [1, .02, 6.6], n: [0, 1, 0], t: [.26, .05] }],
+    nozzles: [[.84, .04, 5.7, .44], [-.84, .04, 5.7, .44]],
+    stores: [2.8, 3.9, 5, 6.1].flatMap((x, i) => [[x, -.46, 1.2 + i * .9], [-x, -.46, 1.2 + i * .9]]), tips: [[9.3, -.05, 4.4], [-9.3, -.05, 4.4]]
+  },
+  tempest: {                                   // big interceptor: delta wing, canards, twin tails, fourteen missiles
+    S: 7.8, L: 12.6, seed: 145, m: 28,
+    paint: { base: '#e6e3da', camo: ['#c6cbcb', '#d9d6cb'], stripe: '#b8261d', bands: [[.72, .04], [.80, .10]], round: ['#b8261d', '#f8f1e2'], roundZ: .3, tail: '#c6cbcb', bird: true, rough: 82, metal: 85 },
+    body: [[-12.6, 0, -.1, .03, .03], [-11, 0, -.04, .36, .32], [-8.6, 0, .08, .8, .72], [-5.6, 0, .18, 1.1, .98, 2.3], [-2.4, 0, .12, 1.9, 1, 3.2], [3, 0, .04, 2.35, .92, 4], [8, 0, 0, 2.2, .8, 4], [10.4, 0, 0, 1.8, .6, 3.4]],
+    canopy: [[-9.4, 0, .66, .04, .03], [-8.6, 0, .8, .38, .3], [-7.2, 0, 1.02, .54, .5], [-5.6, 0, 1.1, .52, .48], [-3.2, 0, 1.04, .1, .08]],
+    pods: [[[-4.8, 1.7, -.2, .62, .8, 6], [-2, 1.8, -.2, .7, .84, 6], [4, 1.7, -.1, .66, .7, 4]]],
+    fins: [{ a: [2, .05, -2.6], b: [7.6, -.1, 5.8], c: [7.6, -.1, 7.2], d: [2.1, .05, 8.8], n: [0, 1, 0], t: [.28, .05] }, { a: [1.1, .4, -7.4], b: [3.8, .6, -5.1], c: [3.8, .6, -4.1], d: [1.3, .38, -4.3], n: [0, 1, 0], t: [.1, .03] }, { a: [1.9, .7, 5.2], b: [2.9, 4.3, 9.3], c: [2.95, 4.3, 10.9], d: [1.95, .6, 10.5], n: [1, -.28, 0], t: [.16, .05], tail: 1 }, { a: [1.6, -.5, 6.8], b: [2.4, -1.7, 8.7], c: [2.4, -1.7, 9.6], d: [1.6, -.45, 9.8], n: [1, .6, 0], t: [.08, .03] }],
+    nozzles: [[1, 0, 10.7, .82], [-1, 0, 10.7, .82]],
+    stores: [2.8, 3.5, 4.2, 4.9, 5.6, 6.3, 7].flatMap((x, i) => [[x, -.46, 2 + i * .8], [-x, -.46, 2 + i * .8]]), tips: [[7.6, -.1, 6.9], [-7.6, -.1, 6.9]]
+  },
+  aurora: {                                    // the dearest jet: a wave rider with drooped wingtips and three engines
+    S: 7, L: 13.6, seed: 156, m: 30,
+    paint: { base: '#0f4650', camo: ['#0b343d', '#17606c', '#0d3d47'], stripe: '#ffc531', bands: [[.45, .02], [.84, .08]], round: ['#ffc531', '#0b343d'], roundZ: .46, tail: '#0b343d', bird: true, rough: 48, metal: 165 },
+    body: [[-14, 0, 0, .04, .03], [-11.5, 0, .02, .5, .26], [-8, 0, .08, 1, .52, 2.1], [-4, 0, .12, 1.7, .72, 2.3], [0, 0, .08, 2.3, .76, 2.6], [5, 0, .02, 2.5, .7, 3], [9.4, 0, 0, 2.1, .52, 3.4]],
+    canopy: [[-9.4, 0, .4, .05, .03], [-8.4, 0, .56, .36, .24], [-6.8, 0, .78, .5, .38], [-5, 0, .88, .46, .34], [-2.2, 0, .86, .08, .06]],
+    pods: [[[-1.4, 2, -.5, .6, .44, 5], [1.4, 2.05, -.5, .7, .5, 4], [7, 1.7, -.3, .56, .4, 3]]],
+    fins: [{ a: [.5, 0, -11], b: [3.2, -.02, 0], c: [3.2, -.02, 8.6], d: [1.6, 0, 8.6], n: [0, 1, 0], t: [.16, .16] }, { a: [3, -.02, -.4], b: [6.4, -.7, 6], c: [6.4, -.7, 7.6], d: [3, -.02, 8.6], n: [0, 1, 0], t: [.18, .05] }, { a: [6.35, -.66, 5.8], b: [6.9, -2, 7.6], c: [6.9, -2, 8.4], d: [6.35, -.66, 7.8], n: [1, .4, 0], t: [.06, .03] }, { a: [1.7, .5, 4.6], b: [3, 3.3, 9], c: [3.05, 3.3, 10.2], d: [1.8, .42, 9.6], n: [1, -.46, 0], t: [.13, .04], tail: 1 }],
+    nozzles: [[0, .05, 9.7, .62], [1.34, 0, 9.6, .54], [-1.34, 0, 9.6, .54]],
+    stores: [3.3, 3.9, 4.5, 5.1, 5.7, 6.2].flatMap((x, i) => [[x, -.34 - i * .09, 3 + i * .9], [-x, -.34 - i * .09, 3 + i * .9]]), tips: [[6.9, -2, 8.1], [-6.9, -2, 8.1]]
   }
 });
-// cruise and boost in metres per second; turn multiplies turning; hit multiplies damage taken
+// Raiders that share a shape with a hangar jet but wear their own colours.
+JETS.harrow = { ...JETS.titan, seed: 203, paint: { base: '#5b3230', camo: ['#432524', '#724340', '#38201f'], stripe: '#e9dcc0', bands: [[.88, .05]], round: ['#e9dcc0', '#7a1f1a'], tail: '#432524', rough: 135, metal: 60 } };
+JETS.specter = { ...JETS.wraith, seed: 214, paint: { base: '#17191d', camo: ['#0f1114', '#22262b'], stripe: '#d23c22', bands: [[.9, .03]], tail: '#0f1114', rough: 150, metal: 70 } };
+JETS.rook = { ...JETS.lynx, seed: 225, paint: { base: '#a3231a', camo: ['#7d1a14', '#c43a2a', '#651510'], stripe: '#f8f1e2', bands: [[.8, .05], [.9, .04]], round: ['#f8f1e2', '#1d1512'], tail: '#1d1512', bird: true, rough: 85, metal: 95 } };
+JETS.eclipse = { ...JETS.aurora, seed: 236, paint: { base: '#141217', camo: ['#0c0b0e', '#211d27'], stripe: '#ff5a2e', bands: [[.45, .02], [.82, .10]], round: ['#ff5a2e', '#141217'], roundZ: .46, tail: '#0c0b0e', bird: true, rough: 55, metal: 160 } };
+// Prices are in coins, or in diamonds where it says gems. cruise and boost in metres per second; turn multiplies turning; hit multiplies damage taken
 const CRAFT = [
   { id: 'kestrel', name: 'Kestrel', cost: 0, about: 'The squadron all-rounder.', cruise: 192, boost: 345, turn: 1, hit: 1, tubes: 8 },
+  { id: 'lynx', name: 'Lynx', cost: 300, about: 'Small and very agile. Only four missiles.', cruise: 188, boost: 325, turn: 1.17, hit: 1.2, tubes: 4 },
   { id: 'swift', name: 'Swift', cost: 600, about: 'Fast and nimble, but thin-skinned.', cruise: 212, boost: 390, turn: 1.12, hit: 1.15, tubes: 6 },
+  { id: 'talon', name: 'Talon', cost: 1000, about: 'Forward-swept wings for hard turns.', cruise: 198, boost: 355, turn: 1.2, hit: 1.02, tubes: 8 },
   { id: 'manta', name: 'Manta', cost: 1500, about: 'Stealth jet. Raiders aim and lock on less often.', cruise: 196, boost: 350, turn: 1.16, hit: .95, tubes: 8, stealth: true },
+  { id: 'marlin', name: 'Marlin', cost: 2200, about: 'Tough carrier jet with ten missiles.', cruise: 190, boost: 340, turn: 1.04, hit: .74, tubes: 10 },
   { id: 'titan', name: 'Titan', cost: 3000, about: 'Heavy hitter with twelve missiles and thick armour.', cruise: 178, boost: 315, turn: .92, hit: .62, tubes: 12 },
-  { id: 'zero', name: 'Zero', cost: 6000, about: 'Hypersonic prototype. The best jet in the strait.', cruise: 218, boost: 450, turn: 1.2, hit: .8, tubes: 10 }
+  { id: 'wraith', name: 'Wraith', cost: 4500, about: 'Stealth flying wing. Raiders lock on far less often.', cruise: 204, boost: 375, turn: 1.18, hit: .82, tubes: 8, stealth: 2 },
+  { id: 'zero', name: 'Zero', cost: 6000, about: 'Hypersonic prototype. The fastest jet coins can buy.', cruise: 218, boost: 450, turn: 1.2, hit: .8, tubes: 10 },
+  { id: 'tempest', name: 'Tempest', cost: 9000, about: 'Heavy interceptor with fourteen missiles.', cruise: 212, boost: 425, turn: 1.12, hit: .62, tubes: 14 },
+  { id: 'aurora', name: 'Aurora', gems: 60, about: 'Wave rider. Fast, tough and agile all at once.', cruise: 222, boost: 480, turn: 1.25, hit: .58, tubes: 12, stealth: true }
 ];
 const craft = () => { const c = CRAFT.find(c => c.id === PURSE.jet) || CRAFT[0]; return G.net ? NET.fair(c) : c; };
 function setJet(id) {                          // swap the model; the wingtip trails carry over
-  if (my.kind !== id) { const old = my; scene.remove(old.g); fxScene.remove(old.flames); old.fm.dispose(); old.hot.material.dispose(); my = Models.jet(id, fxScene, true); my.kind = id; my.vap = old.vap; my.vap.forEach(t => t.cut()); my.g.position.copy(P.pos); my.g.quaternion.copy(P.q); scene.add(my.g); }
+  if (my.kind !== id) { const old = my; scene.remove(old.g); fxScene.remove(old.flames); if (old.bub) fxScene.remove(old.bub); old.fm.dispose(); old.hot.material.dispose(); const om = Models.kind(old.kind).mat; for (const k of ['map', 'roughnessMap', 'metalnessMap', 'bumpMap']) { if (om[k]) om[k].dispose(); om[k] = null; } my = Models.jet(id, fxScene, true); my.kind = id; my.vap = old.vap; my.vap.forEach(t => t.cut()); my.g.position.copy(P.pos); my.g.quaternion.copy(P.q); scene.add(my.g); }
   wearPaint(id); const box = $('msl'), n = craft().tubes; if (box.children.length !== n) { box.innerHTML = '<i></i>'.repeat(n); box.classList.toggle('many', n > 8); }
 }

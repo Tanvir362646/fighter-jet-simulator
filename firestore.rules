@@ -1,0 +1,23 @@
+// Paste this in the Firebase console: Firestore, Rules tab, then Publish.
+// Every player can read and write one document only: their own save.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function good(d) {
+      return d.keys().hasOnly(['v', 'rev', 'player', 'orders', 'purse', 'best', 'updatedAt'])
+        && d.keys().hasAll(['v', 'rev', 'player', 'orders', 'purse', 'best', 'updatedAt'])
+        && d.v == 1 && d.rev is int && d.rev > 0
+        && d.player is string && d.player.matches('^[A-Z0-9]{8}$')
+        && d.orders is list && d.orders.size() <= 10
+        && d.purse is map && d.purse.size() <= 20
+        && d.best is map && d.best.size() <= 100
+        && d.updatedAt == request.time;
+    }
+    match /saves/{uid} {
+      allow read, delete: if owner(uid);
+      allow create: if owner(uid) && good(request.resource.data);
+      allow update: if owner(uid) && good(request.resource.data) && request.resource.data.rev == resource.data.rev + 1;
+    }
+  }
+}

@@ -5,7 +5,7 @@
 const RULES = {
   v: 1, seats: 6, round: 300, rest: 15, away: 12, world: 16000,
   letters: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', lights: ['dawn', 'noon', 'late', 'storm', 'dusk'],
-  jets: ['kestrel', 'swift', 'manta', 'titan', 'zero'], paints: ['kestrel', 'desert', 'ocean', 'night', 'gold']
+  jets: ['kestrel', 'lynx', 'swift', 'talon', 'manta', 'marlin', 'titan', 'wraith', 'zero', 'tempest', 'aurora'], paints: ['kestrel', 'desert', 'ocean', 'night', 'gold']
 };
 // Letters of every script with their marks (Bengali vowel signs, for one), but nothing invisible and no towers of accents.
 const cleanName = s => Array.from((typeof s === 'string' ? s : '').slice(0, 60).normalize('NFC').replace(/\p{DI}|[^\p{L}\p{M}\p{N} _-]/gu, '').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').replace(/^[\p{M} ]+/u, '')).slice(0, 14).join('').trim();

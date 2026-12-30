@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Fighter jet simulator</title>
-<meta name="claude:search" content="A 3D fighter jet simulator game played in the browser. Two modes: Free mode has free flight, five sorties and an endless patrol over limestone sea stacks; Online battle is multiplayer for up to six pilots, by quick match or room code. Guns, lock-on missiles, flares and afterburner. Collect coins and diamonds to buy new jets, upgrades and paint, with keyboard, mouse, touch or gamepad. Realistic look with volumetric clouds, eroded islands, rolling sea, motion blur and HDR light. Also called an air combat, dogfight, flight or plane shooter game, in the style of arcade jet games.">
+<meta name="claude:search" content="A 3D fighter jet simulator game played in the browser. Three modes: Chapters is a story of 25 levels with races, bosses and medals; Free mode has free flight, five sorties and an endless patrol over limestone sea stacks; Online battle is multiplayer for up to six pilots, by quick match or room code. Guns, lock-on missiles, flares and afterburner. Shields and repair kits. Collect coins and diamonds to buy eleven jets, upgrades and paint, with keyboard, mouse, touch or gamepad. Realistic look with volumetric clouds, eroded islands, rolling sea, motion blur and HDR light. Also called an air combat, dogfight, flight or plane shooter game, in the style of arcade jet games.">
 <meta name="author" content="Tanvir Rahman">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Semi+Condensed:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script>/^landscape/.test(screen.orientation&&screen.orientation.type||'')&&document.documentElement.classList.add('flat')</script>
 </head>
 <body data-screen="load">
@@ -19,10 +19,11 @@
   <div id="hud">
     <section id="obj" class="plate"><b id="objT"></b><span id="objN"></span><i class="bar" id="goalBar" hidden><u></u></i></section>
     <section id="pts" class="plate"><b id="score">0</b><span id="got"><span id="chain"></span><i class="coin" aria-hidden="true"></i><span id="gotC">0</span><i class="gem" aria-hidden="true"></i><span id="gotG">0</span></span></section>
-    <section id="left"><canvas id="radar" aria-hidden="true"></canvas><div class="plate arm"><span>Armour</span><i class="bar"><u id="hp"></u></i></div></section>
+    <section id="left"><canvas id="radar" aria-hidden="true"></canvas><div class="plate arm"><span>Armour</span><i class="bar"><u id="hp"></u></i><span id="shT" hidden>Shield</span><i class="bar" id="shB" hidden><u id="sh"></u></i></div></section>
     <section id="arms" class="plate">
       <div><span>Missiles</span><p id="msl"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
       <div><span>Flares</span><p id="flr"><i></i><i></i><i></i></p></div>
+      <div><span>Kits</span><p id="kits"><span id="ki-repair"><kbd>1</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><b id="kn-repair"></b></span><span id="ki-shield"><kbd>2</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l8 3v6c0 5.500-3.400 9.300-8 11-4.600-1.700-8-5.500-8-11V5z"/></svg><b id="kn-shield"></b></span></p></div>
       <div><span>Gun heat</span><i class="bar"><u id="heat"></u></i></div>
       <div><span>Afterburner</span><i class="bar"><u id="ab"></u></i></div>
       <div><span>Speed</span><i class="bar mid"><u id="thr"></u></i></div>
@@ -34,6 +35,7 @@
       <div id="stick"><div id="knob"><i></i></div></div>
       <div id="lever" role="slider" aria-label="Speed" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><u></u><i></i><span>Speed</span></div>
       <button data-tb="view" id="t-view" aria-label="Change view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2.5 12 2.5 12S6 19 12 19s9.5-7 9.5-7S18 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg></button>
+      <div id="kitB"><button data-tb="repair" id="t-repair" class="tb kit" aria-label="Repair kit"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><b>0</b></button><button data-tb="shield" id="t-shield" class="tb kit" aria-label="Shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l8 3v6c0 5.500-3.400 9.300-8 11-4.600-1.700-8-5.500-8-11V5z"/></svg><b>0</b></button></div>
       <div id="fire">
         <button data-tb="gun" id="t-gun" class="tb g"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v5h-2zM11 17h2v5h-2zM2 11h5v2H2zM17 11h5v2h-5zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>Fire</button>
         <button data-tb="missile" id="t-msl" class="tb m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c2 2 3 4.5 3 7v7l4 4v3l-5-2h-4l-5 2v-3l4-4V8c0-2.5 1-5 3-7z"/></svg>Missile<b>8</b></button>
@@ -46,19 +48,29 @@
   </div>
 
   <main id="menu" class="sheet">
-    <header><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p>Raiders are crossing the strait. Take the jet out over the sea stacks and send them home.</p><button id="purse"></button></header>
+    <header><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p>Raiders are crossing the strait. Take the jet out over the sea stacks and send them home.</p><div class="own"><button id="purse"></button><button id="acct" hidden></button></div></header>
     <div id="modes">
-      <button id="m-free"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l1.8 7.5L22 14v2l-8-2-.600 5 2.6 2v1.5L12 21.5 8 22.5V21l2.6-2-.600-5-8 2v-2l8.2-5.5z"/></svg><span><b>Free mode</b>Fly alone: free flight, five sorties and an endless patrol</span></button>
-      <button id="m-online"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 1l1.2 5L14 9.6V11L8.8 9.7l-.400 3.3 1.7 1.3v1L7.5 14.7l-2.6.600v-1L6.6 13l-.400-3.3L1 11V9.6L6.3 6z"/><path d="M16.5 9l1.2 5 5.3 3.6V19l-5.2-1.3-.400 3.3 1.7 1.3v1l-2.6-.600-2.6.600v-1l1.7-1.3-.400-3.3L10 19v-1.4l5.3-3.6z"/></svg><span><b>Online battle</b>Fight up to five other real pilots over the internet</span></button>
+      <button id="m-chapters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h2v20H4zM7 3l13 1.500-3 4 3 4L7 14z"/></svg><span><b>Chapters</b>Five chapters, 25 levels: battles, races and bosses</span></button>
+      <button id="m-free"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l1.8 7.5L22 14v2l-8-2-.600 5 2.6 2v1.5L12 21.5 8 22.5V21l2.6-2-.600-5-8 2v-2l8.2-5.5z"/></svg><span><b>Free mode</b>Free flight, five sorties and an endless patrol</span></button>
+      <button id="m-online"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 1l1.2 5L14 9.6V11L8.8 9.7l-.400 3.3 1.7 1.3v1L7.5 14.7l-2.6.600v-1L6.6 13l-.400-3.3L1 11V9.6L6.3 6z"/><path d="M16.5 9l1.2 5 5.3 3.6V19l-5.2-1.3-.400 3.3 1.7 1.3v1l-2.6-.600-2.6.600v-1l1.7-1.3-.400-3.3L10 19v-1.4l5.3-3.6z"/></svg><span><b>Online battle</b>Fight up to five other real pilots</span></button>
     </div>
     <footer><button id="optB" class="ghost">Controls and options</button></footer>
   </main>
 
+  <section id="chapters" class="sheet">
+    <h2>Chapters</h2>
+    <div id="c-tabs" role="tablist" aria-label="Chapter"></div>
+    <div id="c-head"><h3 id="c-name"></h3><p id="c-story"></p></div>
+    <div id="c-list" class="picks" role="radiogroup" aria-label="Choose a level"></div>
+    <p id="c-brief"></p>
+    <footer><button id="c-fly" class="go">Fly</button><button id="c-back" class="ghost">Back</button></footer>
+  </section>
+
   <section id="free" class="sheet">
     <h2>Free mode</h2>
-    <div id="list" role="radiogroup" aria-label="Choose a flight"></div>
+    <div id="list" class="picks" role="radiogroup" aria-label="Choose a flight"></div>
     <div id="brief"></div>
-    <label id="f-sky" hidden>Time of day<select id="f-light"><option value="dawn">Dawn</option><option value="noon">Midday</option><option value="late">Late afternoon</option><option value="storm">Storm</option><option value="dusk">Dusk</option></select></label>
+    <div id="f-sky" class="row" hidden><label>Time of day<select id="f-light"><option value="dawn">Dawn</option><option value="noon">Midday</option><option value="late">Afternoon</option><option value="storm">Storm</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label><label>Islands<select id="f-land"><option value="green">Green</option><option value="snow">Snow</option><option value="ash">Fire</option></select></label></div>
     <footer><button id="fly" class="go">Fly</button><button id="f-back" class="ghost">Back</button></footer>
   </section>
 
@@ -98,12 +110,40 @@
 
   <section id="hangar" class="sheet" hidden>
     <h2>Hangar</h2>
-    <p id="hPurse"></p>
+    <div class="row"><p id="hPurse"></p><button id="h-shop" class="ghost">Get more</button></div>
     <h3>Jets</h3><ul id="jets"></ul>
+    <h3>Kits to carry</h3><ul id="kitL"></ul>
     <h3>Upgrades for every jet</h3><ul id="ups"></ul>
     <h3>Paint</h3><ul id="paints"></ul>
-    <p class="how">Fly through floating coins and diamonds, shoot down raiders and win sorties. Each new pair of wings earns a diamond.</p>
+    <p class="how">Fly through floating coins and diamonds, shoot down raiders, and win levels and sorties. Each new pair of wings earns a diamond. In online battles every pilot gets one repair kit and one shield per life instead of their own.</p>
     <footer><button class="go" id="h-back">Done</button></footer>
+  </section>
+
+  <section id="shop" class="sheet">
+    <h2>Coins and diamonds</h2>
+    <p id="sPurse" class="money"></p>
+    <p id="s-msg" role="status"></p>
+    <div id="s-wait" hidden><p id="s-order"></p><div class="row"><a id="s-sms" class="btn">Send by SMS</a><button id="s-text" class="ghost">Copy order</button></div>
+      <label>Paste the code from the reply<span class="row"><input id="s-code" type="text" autocomplete="off" spellcheck="false"><button id="s-add" class="ghost">Add</button></span></label><button id="s-drop" class="ghost">Remove this order</button></div>
+    <div id="packs" role="radiogroup" aria-label="Choose a pack"></div>
+    <ol id="s-how">
+      <li>Open your own bKash app and choose <b id="s-way"></b>.</li>
+      <li>Send <b id="s-pay"></b> to <b id="s-num"></b> <button id="s-copy" class="ghost">Copy number</button><br>bKash may add a small charge. Its app shows you before you confirm.</li>
+      <li><label>Type the TrxID that bKash shows you<span class="row"><input id="s-trx" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="s-send" class="go">Order</button></span></label></li>
+      <li>Press Order, then send the order to us by SMS. A person checks every payment, so it can take a few hours. You get a code back that adds the pack in this browser.</li>
+    </ol>
+    <p class="how">Order and add the code in the same browser, and not in a private window: the code works only there. Never share your bKash PIN or a one-time code with anyone. This game will never ask for them, and neither will bKash. If a call or message looks suspicious, ring bKash on 16247. If you are under 18, ask a parent first. bKash is not connected with this game.</p>
+    <footer><button id="s-back" class="ghost">Back</button></footer>
+  </section>
+
+  <section id="account" class="sheet">
+    <h2>Your account</h2>
+    <p id="a-who"></p>
+    <p id="a-msg" role="status"></p>
+    <div id="a-in"><button id="a-google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.300c0-.800-.100-1.600-.200-2.300H12v4.400h6.200a5.300 5.300 0 0 1-2.300 3.500v2.900h3.700c2.200-2 3.400-5 3.400-8.500z"/><path fill="#34A853" d="M12 23.500c3.100 0 5.700-1 7.600-2.800l-3.700-2.900c-1 .700-2.400 1.100-3.900 1.100-3 0-5.500-2-6.400-4.700H1.800v3A11.500 11.500 0 0 0 12 23.500z"/><path fill="#FBBC05" d="M5.600 14.200a6.900 6.900 0 0 1 0-4.400v-3H1.800a11.500 11.500 0 0 0 0 10.400z"/><path fill="#EA4335" d="M12 5.100c1.700 0 3.200.600 4.400 1.700l3.300-3.300A11.500 11.500 0 0 0 1.800 6.800l3.800 3C6.500 7.100 9 5.100 12 5.100z"/></svg>Continue with Google</button>
+      <p class="how">An account keeps your coins, jets and levels safe and lets you play on another phone or computer. Your game progress and your shop orders with their TrxIDs are saved with it, along with the name and email of your Google account.</p></div>
+    <div id="a-out" hidden><button id="a-save" class="ghost">Save now</button><button id="a-leave" class="ghost">Sign out</button><button id="a-delete" class="ghost">Delete my account</button></div>
+    <footer><button id="a-back" class="go">Done</button></footer>
   </section>
 
   <section id="result" class="sheet" hidden><h2 id="resT"></h2><p id="resP"></p><div id="wings" aria-live="polite"></div><dl id="stats"></dl><footer id="resF"></footer></section>
@@ -111,18 +151,22 @@
   <section id="load"><h1>Fighter jet simulator</h1><p class="by">Created by Tanvir Rahman</p><p id="loadP">Getting the jet ready</p><i class="bar"><u id="loadB"></u></i></section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-<script src="js/util.js?v=8"></script>
-<script src="js/world.js?v=8"></script>
-<script src="js/post.js?v=8"></script>
-<script src="js/models.js?v=8"></script>
-<script src="js/fx.js?v=8"></script>
-<script src="js/audio.js?v=8"></script>
-<script src="js/input.js?v=8"></script>
-<script src="js/hud.js?v=8"></script>
-<script src="js/jets.js?v=8"></script>
-<script src="js/hangar.js?v=8"></script>
-<script src="js/room.js?v=8"></script>
-<script src="js/net.js?v=8"></script>
-<script src="js/game.js?v=8"></script>
+<script src="js/util.js?v=9"></script>
+<script src="js/world.js?v=9"></script>
+<script src="js/post.js?v=9"></script>
+<script src="js/models.js?v=9"></script>
+<script src="js/fx.js?v=9"></script>
+<script src="js/audio.js?v=9"></script>
+<script src="js/input.js?v=9"></script>
+<script src="js/hud.js?v=9"></script>
+<script src="js/jets.js?v=9"></script>
+<script src="js/packs.js?v=9"></script>
+<script src="js/hangar.js?v=9"></script>
+<script src="js/chapters.js?v=9"></script>
+<script src="js/shop.js?v=9"></script>
+<script src="js/account.js?v=9"></script>
+<script src="js/room.js?v=9"></script>
+<script src="js/net.js?v=9"></script>
+<script src="js/game.js?v=9"></script>
 </body>
 </html>
